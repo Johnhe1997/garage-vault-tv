@@ -1,0 +1,92 @@
+{
+  "sites": [
+    {
+      "id": "danbo_resource_19",
+      "name": "量子",
+      "url": "https://cj.lziapi.com/api.php/provide/vod/at/json/"
+    },
+    {
+      "id": "danbo_resource_32",
+      "name": "如意",
+      "url": "https://cj.rycjapi.com/api.php/provide/vod/at/json/"
+    },
+    {
+      "id": "danbo_resource_43",
+      "name": "VIP（43）",
+      "url": "http://38.76.202.248:8200/"
+    },
+    {
+      "id": "danbo_resource_119",
+      "name": "暴风",
+      "url": "https://bfzyapi.com/api.php/provide/vod/"
+    },
+    {
+      "id": "danbo_resource_124",
+      "name": "茅台",
+      "url": "https://caiji.maotaizy.cc/api.php/provide/vod/",
+      "searchable": false
+    },
+    {
+      "id": "danbo_resource_125",
+      "name": "猫眼",
+      "url": "https://api.maoyanapi.top/api.php/provide/vod/"
+    },
+    {
+      "id": "danbo_resource_143",
+      "name": "虎牙",
+      "url": "https://www.huyaapi.com/api.php/provide/vod/at/json"
+    },
+    {
+      "id": "danbo_resource_155",
+      "name": "不语",
+      "url": "http://38.76.202.248:8203/"
+    },
+    {
+      "id": "danbo_resource_156",
+      "name": "红牛",
+      "url": "https://www.hongniuzy2.com/api.php/provide/vod/"
+    },
+    {
+      "id": "danbo_resource_158",
+      "name": "魔都",
+      "url": "https://www.mdzyapi.com/api.php/provide/vod/"
+    },
+    {
+      "id": "danbo_resource_159",
+      "name": "非凡",
+      "url": "http://api.ffzyapi.com/api.php/provide/vod/"
+    },
+    {
+      "id": "git_ikun",
+      "name": "iKun",
+      "url": "https://ikunzyapi.com/api.php/provide/vod"
+    },
+    {
+      "id": "archive_classics",
+      "name": "经典电影档案",
+      "collection": "feature_films"
+    },
+    {
+      "id": "archive_prelinger",
+      "name": "普雷林格纪录影像",
+      "collection": "prelinger"
+    },
+    {
+      "id": "blender_movies",
+      "name": "Blender 开放电影",
+      "provider": "blender"
+    }
+  ],
+  "live": [
+    {
+      "id": "live1",
+      "name": "直播1",
+      "url": "https://www.iyouhun.com/tv/zb"
+    },
+    {
+      "id": "live2",
+      "name": "直播2",
+      "url": "https://live.zbds.top/tv/iptv4.txt"
+    }
+  ]
+}

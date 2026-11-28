@@ -1,0 +1,17 @@
+.DS_Store
+._*
+node_modules/
+*.log
+
+.env
+.env.*
+!.env.example
+.ssh/
+.webos/
+novacom-devices.json
+*.key
+*.pem
+
+*.ipk
+/dist/*
+!/dist/com.local.danbotv_[0-9]*.[0-9]*.[0-9]*_all.ipk

@@ -1,0 +1,313 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const {createRequire}=require('node:module');
+const root=path.resolve(__dirname,'..');
+
+function run(file,globals={}) {
+    const filename=path.join(root,file);
+    vm.runInNewContext(fs.readFileSync(filename,'utf8'),globals,{filename});
+    return globals;
+}
+function service(file,overrides) {
+    const local=createRequire(path.join(root,'service',file));
+    const env=run('service/'+file,{module:{exports:{}},require:k=>Object.hasOwn(overrides,k)?overrides[k]:local(k)});
+    return env.module.exports;
+}
+function catalog(reply,extra={}) {
+    const net=require('../service/catalog-net');
+    return service('catalog.js',{'./catalog-net':{...net,cached:(k,t,load)=>load(),
+        readDocument:async u=>({body:JSON.stringify(await reply(new URL(u).searchParams))})},...extra});
+}
+function library(){return run('app/library.js',{window:{}}).window.DanboLibrary;}
+const movie=i=>({id:String(i),title:'影片 '+i,year:'2001',family:'电影'});
+
+test('a later page requested during an in-flight fetch is fulfilled without discarding overflow',async()=>{
+    let release,requests=0;
+    const gate=new Promise(r=>release=r);
+    const c=library().library([{id:'s'}],'',{},async()=>{
+        const n=++requests;if(n===1)await gate;
+        return {items:Array.from({length:26},(_,i)=>movie((n-1)*26+i)),total:52,next:n===1?{page:2}:null};
+    });
+    const first=c.fill(1),next=c.fill(2);release();await Promise.all([first,next]);
+    assert.equal(c.state(2).items.length,25);
+    assert.equal(c.state(2).items[0].id,'25');assert.equal(c.state(3).items.length,2);assert.equal(requests,2);
+});
+
+test('a failed channel can retry from the same cursor and add artwork to an already visible title',async()=>{
+    let fail=true;
+    const c=library().library([{id:'one'},{id:'two'}],'',{},async(_,p)=>{
+        if(p.source==='two' && fail)throw Error('temporary');
+        return {items:[{...movie(1),picture:p.source+'.jpg'}],total:1,next:null};
+    });
+    await c.fill(1);const m=c.state(1).items[0];assert.equal(c.state(1).failed.length,1);
+    c.retry();fail=false;await c.fill(1,true);
+    assert.equal(c.state(1).items.length,1);assert.equal(m.refs.length,2);assert.deepEqual([...m.pictures],['two.jpg']);
+});
+
+test('saved identity survives a source change and distinguishes remakes, seasons and commentary',()=>{
+    const {sameWork}=library(),a={...movie(1),subject:'8888'};
+    assert(sameWork('siteA',a,'douban',{...a,id:'8888'}));
+    assert(sameWork('siteA',a,'siteB',{...movie(88),title:a.title}));
+    assert(!sameWork('siteA',a,'siteB',{...a,year:'1970'}));
+    assert(!sameWork('siteA',{...a,title:'节目第一季'},'siteB',{...a,title:'节目第二季'}));
+    assert(!sameWork('siteA',a,'siteB',{...a,title:a.title+'[电影解说]'}));
+    assert(!sameWork('siteA',a,'siteB',{...a,subject:'9999'}));
+});
+
+function player(){
+    const elements=new Map();
+    function get(id) {
+        if(!elements.has(id))elements.set(id,{classList:{add(){},remove(){},contains(){return false;}},
+            events:{},focus(){},play(){return Promise.resolve();},pause(){},load(){this.currentTime=0;},removeAttribute(){},
+            readyState:4,duration:600,currentTime:0,addEventListener(k,fn){this.events[k]=fn;}});
+        return elements.get(id);
+    }
+    const env=run('app/player.js',{window:{},document:{getElementById:get,addEventListener(){}},setTimeout:()=>0,clearTimeout(){}});
+    return {player:env.window.DanboPlayer,get,video:get('video')};
+}
+
+test('switching playback URLs restores the current position and never saves a transitional zero',()=>{
+    const {player:p,get,video:v}=player(),saved=[];
+    p.open({urls:['https://example.org/one.mp4','https://example.org/two.mp4'],lines:['A','B'],source:'S',start:17,
+        onProgress:(pos,dur,end,index)=>saved.push([pos,index])});
+    v.events.loadedmetadata();assert.equal(v.currentTime,17);
+    v.currentTime=64;v.events.timeupdate();get('next-stream').onclick();
+    v.events.pause();v.events.timeupdate();
+    assert(!saved.some(([n])=>n===0));v.events.loadedmetadata();assert.equal(v.currentTime,64);
+    v.events.playing();assert.deepEqual(saved.at(-1),[64,1]);assert.equal(get('player-source').textContent,'S · B');p.close();
+});
+
+test('a player retry retains position, and a later film starts independently',()=>{
+    const {player:p,video:v}=player();p.open({urls:['https://example.org/one.mp4']});
+    v.events.loadedmetadata();v.currentTime=32;v.events.timeupdate();v.events.error();
+    p.togglePlay();v.events.loadedmetadata();assert.equal(v.currentTime,32);p.close();
+    p.open({urls:['https://example.org/another.mp4']});v.events.loadedmetadata();assert.equal(v.currentTime,0);
+});
+
+test('poster loading can replace a wide still with a portrait and releases offscreen observers',async()=>{
+    let io;const watched=new Set(),draws=[];
+    class Observer {constructor(cb){this.cb=cb;io=this;}observe(f){watched.add(f);}unobserve(f){watched.delete(f);}}
+    class Img {set src(u){this.naturalWidth=u==='wide'?600:400;this.naturalHeight=u==='wide'?300:600;queueMicrotask(()=>this.onload?.());}removeAttribute(){}}
+    const set=new Set(),frame={classList:{add:k=>set.add(k),remove:k=>set.delete(k),toggle:(k,v)=>v?set.add(k):set.delete(k)},prepend(){}},img={};
+    const env=run('app/posters.js',{window:{},Image:Img,IntersectionObserver:Observer,document:{createElement:()=>({setAttribute(){},getContext:()=>({drawImage:(...a)=>draws.push(a)})})},setTimeout,clearTimeout});
+    const loader=env.window.DanboPosterLoader,m={...movie(1),picture:'wide',pictures:[]};
+    loader.attach(frame,img,m,'one',false,async()=>({url:'',next:0}));io.cb([{isIntersecting:true,target:frame}]);
+    await new Promise(setImmediate);assert.equal(img.src,'wide');assert(set.has('matted'));assert.equal(draws.length,1);
+    m.pictures.push('portrait');loader.refresh(frame);await new Promise(setImmediate);
+    assert.equal(img.src,'portrait');assert(!set.has('matted'));
+    const unseen={};loader.attach(unseen,{},movie(2),'one',false,async()=>({}));assert(watched.has(unseen));
+    loader.release({contains:()=>true});assert.equal(watched.size,0);
+});
+
+test('JSON catalog validation handles vacant results and one malformed row independently',async()=>{
+    const c1=catalog(()=>null);
+    await assert.rejects(c1.sourcePage({source:'git_ikun'}),/有效/);
+    const c2=catalog(()=>({code:1,list:[null,{vod_id:1,vod_name:'Movie'}],pagecount:1,total:1}));
+    assert.equal((await c2.sourcePage({source:'git_ikun'})).items.length,1);
+    const c3=catalog(()=>({code:1,total:'0',pagecount:0}));assert.equal((await c3.sourcePage({source:'git_ikun'})).next,null);
+});
+
+test('an upstream without page counts ends when the same result page repeats',async()=>{
+    const c=catalog(()=>({code:1,pagecount:null,list:[{vod_id:1,vod_name:'Movie A'}]}));
+    const one=await c.sourcePage({source:'git_ikun'});assert(one.next);assert.equal(one.total,null);
+    const two=await c.sourcePage({source:'git_ikun',cursor:one.next});assert.equal(two.next,null);assert.equal(two.items.length,0);
+});
+
+test('category cursors visit every remaining lane after a short lane ends',async()=>{
+    const c=catalog(p=>{
+        if(p.get('ac')==='list')return {code:1,list:[],'class':[{type_id:4,type_name:'喜剧片'},{type_id:7,type_name:'动作片'}]};
+        const t=p.get('t'),n=Number(p.get('pg'));return {code:1,page:n,pagecount:t==='4'?1:3,list:[{vod_id:Number(t)*10+n,vod_name:t+'-'+n,type_name:'电影'}]};
+    });
+    let cursor=null;const rows=[];do{const r=await c.sourcePage({source:'git_ikun',filters:{kind:'电影'},cursor});rows.push(r.items[0].title);cursor=r.next;}while(cursor);
+    assert.deepEqual(rows,['4-1','7-1','7-2','7-3']);
+});
+
+test('edition matching rejects a commentary even when its publisher copied the feature film ID',async()=>{
+    const c=catalog(()=>({code:1,pagecount:1,list:['片名','片名[电影解说]'].map((t,i)=>({vod_id:i+4,vod_douban_id:8888,
+        vod_name:t,vod_year:'1924',type_name:'喜剧片',vod_play_url:'正片$https://example.org/movie.mp4'}))}));
+    const r=await c.editions({source:'git_ikun',title:'片名',year:'1924',subject:'8888',family:'电影'});
+    assert.deepEqual(Array.from(r.items,m=>m.title),['片名']);assert(r.items[0].playable);
+});
+
+test('the legacy browse method handles native adapters and browse-only catalogs',async()=>{
+    const c=catalog(()=>{throw Error('unexpected CMS request');},{'./archive':{page:async(site,p)=>({items:[movie(p.cursor.page)],total:101,next:{page:3}})}});
+    const r=await c.browse({source:'archive_classics',page:2});assert.equal(r.pages,5);assert.equal(r.items[0].id,'2');
+    await assert.rejects(c.browse({source:'danbo_resource_124',query:'test'}),/仅开放/);
+});
+
+test('mainland and Hong Kong filters account for spacing, traditional names, and co-productions',()=>{
+    const {areaMatches}=require('../service/catalog-types');
+    assert(!areaMatches('中国大陆','中国 香港'));assert(!areaMatches('中国大陆','中國臺灣'));
+    assert(areaMatches('中国台湾','中國臺灣'));assert(areaMatches('中国大陆','中國香港 / 中國大陸'));
+    assert(areaMatches('中国香港','中國香港 / 中國大陸'));
+});
+
+test('an incomplete result can be retried without caching the missing rows',async()=>{
+    const {cached}=require('../service/catalog-net');let calls=0;
+    async function load(){return {partial:++calls===1};}
+    assert((await cached('test-partial',10000,load,r=>!r.partial)).partial);
+    assert(!(await cached('test-partial',10000,load,r=>!r.partial)).partial);
+    await cached('test-partial',10000,load,r=>!r.partial);assert.equal(calls,2);
+});
+
+test('automatic failover tries each equivalent line once, retains progress, and leaves retry available',async()=>{
+    const {player:p,video:v,get}=player();p.open({urls:['https://example.org/one.mp4','https://example.org/two.mp4','https://example.org/three.mp4']});
+    v.events.loadedmetadata();v.currentTime=42;v.events.timeupdate();v.events.error();await Promise.resolve();
+    assert(v.src.endsWith('two.mp4'));v.events.error();await Promise.resolve();assert(v.src.endsWith('three.mp4'));
+    v.events.loadedmetadata();assert.equal(v.currentTime,42);v.events.error();await Promise.resolve();
+    assert(v.src.endsWith('three.mp4'));assert.equal(get('play-toggle').textContent,'重试');p.close();
+});
+
+test('archive alternate encodes share a master while an independent edit stays explicitly selectable',async()=>{
+    const net=require('../service/catalog-net');
+    const a=service('archive.js',{'./catalog-net':{...net,cached:(k,t,load)=>load(),readDocument:async()=>({body:JSON.stringify({
+        metadata:{collection:['prelinger'],title:'Documentary',year:'1935'},files:[
+         {name:'edit.mp4',height:240,source:'original',size:100},
+         {name:'low.mp4',height:240,source:'derivative',original:'master.mpg',size:10},
+         {name:'high.mp4',height:480,source:'derivative',original:'master.mpg',size:80}]
+    })})}});
+    const d=await a.detail({id:'fixture',collection:'prelinger'},{id:'sample_id'}),t=d.tracks;
+    assert.equal(t[0].episodes[0].edition,t[1].episodes[0].edition);
+    assert.notEqual(t[1].episodes[0].edition,t[2].episodes[0].edition);assert(t[2].name.includes('原始文件'));
+});
+
+test('a missing subject detail does not discard verified shows on the same filtered page',async()=>{
+    const real=require('../service/catalog-net'),rows=[
+        {id:'8888801',title:'Valid',card_subtitle:'2020 / 法国 / 真人秀'},
+        {id:'8888802',title:'Unconfirmed'}];
+    let fail=true;
+    const d=service('discovery.js',{'./catalog-net':{...real,cached:real.cached,readDocument:async u=>{
+        if(u.includes('/j/new_search_subjects'))return {body:JSON.stringify({data:rows})};
+        if(fail)throw Error('temporary');
+        return {body:JSON.stringify({subject:{id:'8888802',region:'英国',types:['真人秀'],release_year:2020}})};
+    }}});
+    const query={section:'tv',page:1,values:{'地区':'国外','类型':'综艺'}};
+    const first=await d.discover(query);assert(first.partial);assert.deepEqual(Array.from(first.items,x=>x.title),['Valid']);
+    fail=false;const second=await d.discover(query);assert(!second.partial);assert.equal(second.items.length,2);
+});
+
+test('a long series keeps episodes past the former 1300-item cutoff',async()=>{
+    const episodes=Array.from({length:1321},(_,i)=>'第'+(i+1)+'集$https://example.org/'+(i+1)+'.mp4');
+    const c=catalog(()=>({code:1,list:[{vod_id:5,vod_name:'长剧',vod_play_from:'line',vod_play_url:episodes.join('#')}]}));
+    const d=await c.detail({source:'git_ikun',id:'5'});assert.equal(d.tracks[0].episodes.length,1321);
+    assert.equal(d.tracks[0].episodes[1320].label,'第1321集');
+});
+
+test('an ongoing series with an open-ended release year matches an edition without a subject ID',async()=>{
+    const c=catalog(()=>({code:1,list:[{vod_id:71,vod_name:'Series',type_name:'日本动漫',vod_year:'1996',vod_play_url:'E1$https://example.org/1.mp4'}]}));
+    const r=await c.editions({source:'git_ikun',title:'Series',year:'1996–',family:'动漫'});
+    assert.equal(r.items.length,1);assert.equal(r.items[0].id,'71');
+    const lib=library().library([{id:'x'},{id:'y'}],'',{},async(_,p)=>({items:[{...movie(17),year:p.source==='x'?'1996–':'1996'}],next:null,total:1}));
+    await lib.fill(1);assert.equal(lib.state(1).items.length,1);
+});
+
+const quality=require('../service/quality');
+const hls=(...rows)=>['#EXTM3U',...rows].join('\n');
+test('quality compares playable HLS video variants, ignoring audio, iframe tracks and 8K renditions',()=>{
+    const text=hls('#EXT-X-I-FRAME-STREAM-INF:RESOLUTION=7680x4320,URI="thumbs.m3u8"',
+        '#EXT-X-STREAM-INF:BANDWIDTH=30000000,CODECS="mp4a.40.2"','audio/index.m3u8',
+        '#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080','low.m3u8',
+        '#EXT-X-STREAM-INF:BANDWIDTH=30000000,RESOLUTION=7680x4320','8k.m3u8',
+        '#EXT-X-STREAM-INF:BANDWIDTH=9000000,AVERAGE-BANDWIDTH=7000000,RESOLUTION=3840x2160,FRAME-RATE=59.94,VIDEO-RANGE=PQ,CODECS="hvc1.2.4.L153,mp4a.40.2"','hi/index.m3u8?sig=abc');
+    const best=quality.master(text,'https://example.org/title/master.m3u8');
+    assert.equal(best.spec.height,2160);assert.equal(best.spec.hdr,'HDR');assert.equal(best.spec.fps,59.94);
+    assert.equal(best.spec.bitrate,7000000);assert.equal(best.url,'https://example.org/title/hi/index.m3u8?sig=abc');assert(!best.adaptive);
+});
+
+test('multivariant HLS with separate audio, captions or session keys retains the full master',()=>{
+    for(const tag of ['#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="original",URI="audio.m3u8"',
+        '#EXT-X-SESSION-KEY:METHOD=AES-128,URI="key"','#EXT-X-DEFINE:NAME="id",VALUE="123"']){
+        const best=quality.master(hls(tag,'#EXT-X-STREAM-INF:BANDWIDTH=7000000,RESOLUTION=1920x1080','video.m3u8'),'https://example.org/master.m3u8');
+        assert.equal(best.spec.height,1080);assert.equal(best.url,'');assert(best.adaptive);
+    }
+    assert.deepEqual(quality.master(hls('#EXTINF:3,','segment.ts'),'https://example.org/media.m3u8'),{});
+    assert(quality.master('not a manifest','https://example.org/m.m3u8').failed);
+});
+
+test('equal-resolution candidates use HDR, then frame rate and bitrate within the C2 decoder limits',()=>{
+    const rank=(height,fps,bitrate,range)=>quality.specification({height,range,fps,bitrate}).rank;
+    assert(rank(2160,24,2000000)>rank(1080,60,24000000,'PQ'));
+    assert(rank(1080,24,4000000,'PQ')>rank(1080,60,8000000));
+    assert(rank(1080,60,3000000)>rank(1080,24,9000000));
+    assert(rank(720,24,4000000)>rank(720,24,3000000));
+    assert(quality.specification({width:3840,height:2160,fps:60,codecs:'avc1.640033'}).unsupported);
+    assert(!quality.specification({width:3840,height:2160,fps:120,codecs:'hvc1.2.4'}).unsupported);
+    const audio=hls('#EXT-X-STREAM-INF:BANDWIDTH=600000,CODECS="mp4a.40.2"','audio.m3u8');
+    assert(quality.master(audio,'https://example.org/m.m3u8').unsupported);
+});
+
+test('compares the requested episode across sources, does not rank quality from the title or episode number',async()=>{
+    const t=(name,episodes)=>({name,episodes:episodes.map((label,i)=>({label,url:'https://example.org/'+i+'.mp4'}))});
+    const movie={title:'4K影院',tracks:[t('VIP',['第1集','第12集']),t('1080p',['EP12']),t('another',['第2集']),t('DVD',['预告'])]};
+    const q=service('quality.js',{'./catalog-net':{...require('../service/catalog-net'),cached:(k,t,f)=>f(),readDocument:async()=>{throw Error('no file header');}}});
+    const res=await q.summarize(movie,'第12集');
+    assert.deepEqual(Array.from(res.items,l=>[l.track,l.episode,l.quality,l.marked]),[[0,1,'',false],[1,0,'1080p',true]]);
+    assert.equal(quality.episodeKey('正片'),quality.episodeKey('HD中字'));
+    assert.notEqual(quality.episodeKey('正片'),quality.episodeKey('导演剪辑版'));
+    assert.notEqual(quality.episodeKey('正片'),quality.episodeKey('全集'));
+});
+
+test('an advertised 4K line uses the resolution in its stream manifest and keeps its original URL for fallback',async()=>{
+    const net=require('../service/catalog-net');
+    const q=service('quality.js',{'./catalog-net':{...net,cached:(k,t,f)=>f(),readDocument:async u=>({url:u,body:hls(
+        '#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720','720.m3u8')})}});
+    const res=await q.summarize({tracks:[{name:'4K',episodes:[{label:'正片',url:'https://example.org/m.m3u8'}]}]},'HD中字');
+    const row=res.items[0];assert.equal(row.quality,'720p · 2 Mbps');assert(!row.marked);
+    assert.equal(row.master,'https://example.org/m.m3u8');assert.equal(row.url,'https://example.org/720.m3u8');
+});
+
+test('quality lookups discard results for previous episodes and prefer the active source only on an equal rank',async()=>{
+    const env=run('app/source-choice.js',{window:{},setTimeout,clearTimeout}),calls=[],deferred=[];
+    let done=false;
+    const q=env.window.DanboSourceChoice((method,p)=>new Promise(resolve=>{calls.push(p);deferred.push(resolve);}),()=>true,()=>done,()=>{});
+    const result=(rank)=>({items:[{track:0,episode:0,rank}]});
+    q.add('a',{source:'a',id:1});q.add('b',{source:'b',id:2});q.forEpisode('第1集');q.forEpisode('第2集');
+    assert.equal(calls.length,3);deferred[0](result('9'));deferred[1](result('9'));await new Promise(setImmediate);
+    assert.deepEqual(Array.from(q.ranked()),[]);assert.equal(calls.length,4);deferred[2](result('2'));deferred[3](result('3'));
+    await new Promise(setImmediate);assert.equal(q.ranked('a')[0].key,'b');assert(!q.complete());
+    q.add('c',{source:'c',id:3});deferred[4](result('3'));done=true;q.notify();await q.wait(80);
+    assert.equal(q.ranked('c')[0].key,'c');assert(q.complete());
+});
+
+test('width and Dolby Vision distinguish candidates at the same nominal resolution',()=>{
+    const q=quality.specification;
+    assert(q({width:1920,height:1080,bitrate:2000000}).rank>q({width:1440,height:1080,bitrate:4000000}).rank);
+    assert(q({width:3840,height:2160,codecs:'dvh1.05.09'}).rank>q({width:3840,height:2160,range:'PQ'}).rank);
+});
+
+test('the default audio group determines audio quality without dropping audio or claiming an unselected Atmos dub',()=>{
+    const doc=hls('#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="g",NAME="Original",CHANNELS="2",DEFAULT=YES,URI="en.m3u8"',
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="g",NAME="Dub",CHANNELS="16/JOC",DEFAULT=NO,URI="de.m3u8"',
+        '#EXT-X-STREAM-INF:RESOLUTION=1920x1080,BANDWIDTH=4000000,AUDIO="g"','video.m3u8');
+    const item=quality.master(doc,'https://example.org/m.m3u8');
+    assert.match(item.spec.label,/2 声道/);assert(!item.spec.label.includes('全景声'));assert(item.adaptive);assert.equal(item.url,'');
+    assert(quality.master(doc.replace('CHANNELS="2"','CHANNELS="16/JOC"'),'https://example.org/m.m3u8').spec.label.includes('杜比全景声'));
+});
+
+test('a bounded MP4 initialization header identifies only the video track, and an encrypted init is left untouched',async()=>{
+    function box(type,...contents){const body=Buffer.concat(contents),head=Buffer.alloc(8);head.writeUInt32BE(body.length+8);head.write(type,4);return Buffer.concat([head,body]);}
+    function trak(type,w,h){const hdr=Buffer.alloc(84),handler=Buffer.alloc(12);hdr.writeUInt32BE(w*65536,76);hdr.writeUInt32BE(h*65536,80);handler.write(type,8);
+        return box('trak',box('tkhd',hdr),box('mdia',box('hdlr',handler)));}
+    const bytes=box('moov',trak('soun',0,0),trak('vide',1280,720));
+    assert.deepEqual(quality.mp4Size(bytes),{width:1280,height:720});assert.equal(quality.mp4Size(bytes.subarray(0,12)),null);
+    const net=require('../service/catalog-net'),requests=[];
+    const q=service('quality.js',{'./catalog-net':{...net,cached:(k,t,f)=>f(),readDocument:async (url,s,h,d,mode)=>{
+        requests.push([url,mode]);return {url,body:mode==='header'?bytes:hls('#EXT-X-MAP:URI="init.mp4"','#EXTINF:5,','a.m4s')};}}});
+    const result=await q.summarize({tracks:[{name:'line',episodes:[{label:'E1',url:'https://example.org/episode.m3u8'}]}]},'第1集');
+    assert.equal(result.items[0].quality,'720p');assert.deepEqual(requests.map(r=>r[1]),[true,'header']);
+    assert(!quality.master(hls('#EXT-X-KEY:METHOD=AES-128,URI="key"','#EXT-X-MAP:URI="init.mp4"'),'https://example.org/m.m3u8').init);
+});
+
+test('the player shows the actual decoded size and attributes an automatic failover to its real provider',async()=>{
+    const {player:p,video:v,get}=player();const logs=[];
+    p.open({urls:['https://example.org/a.mp4','https://example.org/b.mp4'],sources:['甲','乙'],lines:['主线','备线'],qualities:['1080p','720p'],
+        onProgress:(pos,duration,end,index)=>logs.push([pos,index])});
+    v.videoWidth=1920;v.videoHeight=1080;v.events.loadedmetadata();assert.match(get('player-source').textContent,/甲.*实播 1920×1080/);
+    v.currentTime=35;v.events.timeupdate();v.events.error();await Promise.resolve();
+    v.videoWidth=1280;v.videoHeight=720;v.events.loadedmetadata();v.events.playing();assert.match(get('player-source').textContent,/乙.*实播 1280×720/);
+    assert.deepEqual(logs.at(-1),[35,1]);p.close();
+});

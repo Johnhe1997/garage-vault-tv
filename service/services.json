@@ -1,0 +1,5 @@
+{
+  "id": "com.local.danbotv.catalog",
+  "description": "DanboTV public video catalogs and channel lists",
+  "services": [{"name": "com.local.danbotv.catalog", "description": "DanboTV catalog reader"}]
+}
