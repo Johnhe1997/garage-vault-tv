@@ -26,7 +26,9 @@ window.DanboPosterLoader=(()=>{
     if(score<=r.score+.025)return;
     r.score=score;r.good=ratio>=.49 && ratio<=.84 && image.naturalWidth>=150;
     r.img.src=url;r.frame.classList.add('ready');r.frame.classList.remove('missing');
-    const useMatte=Math.abs(Math.log(ratio/(2/3)))>.065;
+    if(r.onShow)r.onShow(image);
+    // A poster close to 2:3 fills its frame. A wide still is shown whole over a soft matte.
+    const useMatte=Math.abs(Math.log(ratio/(2/3)))>.2;
     r.frame.classList.toggle('matted',useMatte);
     if(useMatte) {
       if(!r.matte) {
@@ -78,10 +80,10 @@ window.DanboPosterLoader=(()=>{
       }).catch(()=>{}).finally(()=>{searching--;r.looking=false;advance(r);pumpLookups();});
     }
   }
-  function attach(frame,img,movie,source,discovery,api) {
+  function attach(frame,img,movie,source,discovery,api,onShow) {
     const key=JSON.stringify([source,discovery ? movie.id : movie.subject || movie.id,movie.title,movie.year,movie.family]);
     const cached=memo.get(key);
-    const r={frame,img,movie,source,discovery,api,key,next:cached?cached.next:1,remoteUrl:cached?.url,
+    const r={frame,img,movie,source,discovery,api,onShow,key,next:cached?cached.next:1,remoteUrl:cached?.url,
       visible:false,tried:new Set(),score:-Infinity};
     mounted.set(frame,r);observer.observe(frame);
   }

@@ -35,6 +35,7 @@ test('a later page requested during an in-flight fetch is fulfilled without disc
     const first=c.fill(1),next=c.fill(2);release();await Promise.all([first,next]);
     assert.equal(c.state(2).items.length,25);
     assert.equal(c.state(2).items[0].id,'25');assert.equal(c.state(3).items.length,2);assert.equal(requests,2);
+    assert.equal(c.upTo(2).length,50);assert.equal(c.upTo(3).length,52);
 });
 
 test('a failed channel can retry from the same cursor and add artwork to an already visible title',async()=>{
@@ -58,16 +59,26 @@ test('saved identity survives a source change and distinguishes remakes, seasons
     assert(!sameWork('siteA',a,'siteB',{...a,subject:'9999'}));
 });
 
-function player(){
-    const elements=new Map();
+// A stand-in for the page: every element records what the player does to it.
+function player(globals={}){
+    const elements=new Map(),timers=[];
+    function node() {
+        const classes=new Set(),attrs={},kids=[];
+        return {classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)},
+            style:{},events:{},attrs,kids,hidden:false,focus(){},play(){return Promise.resolve();},pause(){},load(){this.currentTime=0;},
+            setAttribute(k,v){attrs[k]=v;},removeAttribute(k){delete attrs[k];if(k==='src')delete this.src;},
+            appendChild(c){kids.push(c);return c;},removeChild(c){kids.splice(kids.indexOf(c),1);},get firstChild(){return kids[0];},
+            replaceChildren(){kids.length=0;},
+            readyState:4,duration:600,currentTime:0,addEventListener(k,fn){this.events[k]=fn;}};
+    }
     function get(id) {
-        if(!elements.has(id))elements.set(id,{classList:{add(){},remove(){},contains(){return false;}},
-            events:{},focus(){},play(){return Promise.resolve();},pause(){},load(){this.currentTime=0;},removeAttribute(){},
-            readyState:4,duration:600,currentTime:0,addEventListener(k,fn){this.events[k]=fn;}});
+        if(!elements.has(id))elements.set(id,node());
         return elements.get(id);
     }
-    const env=run('app/player.js',{window:{},document:{getElementById:get,addEventListener(){}},setTimeout:()=>0,clearTimeout(){}});
-    return {player:env.window.DanboPlayer,get,video:get('video')};
+    get('player-panel').hidden=true;get('up-next').hidden=true;
+    const env=run('app/player.js',{window:{...globals},document:{getElementById:get,createElement:node,addEventListener(){}},
+        setTimeout:fn=>timers.push(fn),clearTimeout(){}});
+    return {player:env.window.DanboPlayer,get,video:get('video'),timers};
 }
 
 test('switching playback URLs restores the current position and never saves a transitional zero',()=>{
@@ -75,7 +86,7 @@ test('switching playback URLs restores the current position and never saves a tr
     p.open({urls:['https://example.org/one.mp4','https://example.org/two.mp4'],lines:['A','B'],source:'S',start:17,
         onProgress:(pos,dur,end,index)=>saved.push([pos,index])});
     v.events.loadedmetadata();assert.equal(v.currentTime,17);
-    v.currentTime=64;v.events.timeupdate();get('next-stream').onclick();
+    v.currentTime=64;v.events.timeupdate();p.switchLine(1);
     v.events.pause();v.events.timeupdate();
     assert(!saved.some(([n])=>n===0));v.events.loadedmetadata();assert.equal(v.currentTime,64);
     v.events.playing();assert.deepEqual(saved.at(-1),[64,1]);assert.equal(get('player-source').textContent,'S · B');p.close();
@@ -159,7 +170,7 @@ test('automatic failover tries each equivalent line once, retains progress, and 
     v.events.loadedmetadata();v.currentTime=42;v.events.timeupdate();v.events.error();await Promise.resolve();
     assert(v.src.endsWith('two.mp4'));v.events.error();await Promise.resolve();assert(v.src.endsWith('three.mp4'));
     v.events.loadedmetadata();assert.equal(v.currentTime,42);v.events.error();await Promise.resolve();
-    assert(v.src.endsWith('three.mp4'));assert.equal(get('play-toggle').textContent,'重试');p.close();
+    assert(v.src.endsWith('three.mp4'));assert.equal(get('play-label').textContent,'重试');assert.equal(p.state().phase,'error');p.close();
 });
 
 test('archive alternate encodes share a master while an independent edit stays explicitly selectable',async()=>{
@@ -256,7 +267,7 @@ test('an advertised 4K line uses the resolution in its stream manifest and keeps
     const q=service('quality.js',{'./catalog-net':{...net,cached:(k,t,f)=>f(),readDocument:async u=>({url:u,body:hls(
         '#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720','720.m3u8')})}});
     const res=await q.summarize({tracks:[{name:'4K',episodes:[{label:'正片',url:'https://example.org/m.m3u8'}]}]},'HD中字');
-    const row=res.items[0];assert.equal(row.quality,'720p · 2 Mbps');assert(!row.marked);
+    const row=res.items[0];assert.equal(row.quality,'720p · 2 Mbps');assert(!row.marked);assert.equal(row.bitrate,2000000);
     assert.equal(row.master,'https://example.org/m.m3u8');assert.equal(row.url,'https://example.org/720.m3u8');
 });
 
@@ -310,4 +321,75 @@ test('the player shows the actual decoded size and attributes an automatic failo
     v.currentTime=35;v.events.timeupdate();v.events.error();await Promise.resolve();
     v.videoWidth=1280;v.videoHeight=720;v.events.loadedmetadata();v.events.playing();assert.match(get('player-source').textContent,/乙.*实播 1280×720/);
     assert.deepEqual(logs.at(-1),[35,1]);p.close();
+});
+
+const request=source=>JSON.parse(unescape(source.attrs.type.split('mediaOption=')[1]));
+
+test('on the television an adaptive stream is asked for 4K and handed its resume point',()=>{
+    const {player:p,video:v}=player({PalmSystem:{}}),saved=[];
+    p.open({urls:['https://example.org/show/index.m3u8?sign=1'],specs:[{adaptive:true,bitrate:16000000}],start:95,onProgress:pos=>saved.push(pos)});
+    const source=v.firstChild,asked=request(source);
+    assert.equal(v.src,undefined);assert.equal(source.attrs.src,'https://example.org/show/index.m3u8?sign=1');
+    assert(source.attrs.type.startsWith('application/vnd.apple.mpegurl;mediaOption='));
+    assert.equal(asked.mediaTransportType,'HLS');
+    assert.deepEqual({...asked.option.adaptiveStreaming},{adaptiveResolution:true,seamlessPlay:true,maxWidth:3840,maxHeight:2160,bps:{start:24000000}});
+    assert.equal(asked.option.transmission.playTime.start,95000);
+    // The pipeline opens on the segment that holds the resume point, so no second seek is made.
+    v.events.loadedmetadata();assert.equal(v.currentTime,0);
+    v.currentTime=91;v.events.playing();assert.equal(v.currentTime,91);assert.equal(saved.at(-1),91);p.close();
+});
+
+test('a television that ignores the handed start still resumes, and a plain file needs no request',()=>{
+    const {player:p,video:v}=player({PalmSystem:{}});
+    p.open({urls:['https://example.org/film.mp4'],start:300});
+    assert.equal(request(v.firstChild).option.transmission.playTime.start,300000);
+    assert.equal(request(v.firstChild).option.adaptiveStreaming,undefined);
+    v.events.loadedmetadata();v.events.playing();assert.equal(v.currentTime,300);p.close();
+    p.open({urls:['https://example.org/film.mp4']});assert.equal(v.firstChild,undefined);assert(v.src.endsWith('film.mp4'));p.close();
+    p.open({urls:['https://example.org/film.mkv'],start:40});assert.equal(v.firstChild,undefined);
+    v.events.loadedmetadata();assert.equal(v.currentTime,40);p.close();
+});
+
+test('a tuned request the set rejects is asked again plainly before the line is given up',async()=>{
+    const {player:p,video:v,get}=player({PalmSystem:{}});
+    p.open({urls:['https://example.org/a.m3u8','https://example.org/b.m3u8'],start:12});
+    assert(p.state().tuned);v.firstChild.events.error();await Promise.resolve();
+    assert(!p.state().tuned);assert.equal(v.firstChild,undefined);assert(v.src.endsWith('a.m3u8'));
+    v.events.error();await Promise.resolve();
+    assert(p.state().tuned);assert.equal(v.firstChild.attrs.src,'https://example.org/b.m3u8');
+    v.firstChild.events.error();await Promise.resolve();v.events.loadedmetadata();assert.equal(v.currentTime,12);
+    assert.equal(p.state().index,1);assert.notEqual(get('play-label').textContent,'重试');p.close();
+});
+
+test('repeated fast-forward presses gather into one seek',()=>{
+    const {player:p,video:v,timers}=player();
+    p.open({urls:['https://example.org/film.mp4']});v.events.loadedmetadata();v.events.playing();
+    v.currentTime=100;
+    for(let i=0;i<3;i++)assert(p.handleKey({keyCode:417}));
+    assert.equal(v.currentTime,100);timers.at(-1)();assert.equal(v.currentTime,130);
+    assert(p.handleKey({keyCode:412}));timers.at(-1)();assert.equal(v.currentTime,120);p.close();
+});
+
+test('the next episode follows after a countdown, and leaving during the handover cancels it',()=>{
+    const {player:p,video:v,get}=player(),log=[];
+    p.open({urls:['https://example.org/e1.mp4'],next:{label:'第2集',run:()=>log.push('next')},
+        onProgress:(pos,duration,ended)=>log.push(ended?'ended':'save'),onAbort:()=>log.push('abort'),onClose:()=>log.push('close')});
+    v.events.loadedmetadata();v.events.playing();v.currentTime=600;v.ended=true;v.events.ended();
+    assert.equal(get('up-next').hidden,false);assert.equal(get('up-next-title').textContent,'第2集');
+    assert.match(get('up-next-play').textContent,/立即播放/);
+    get('up-next-play').onclick();
+    assert.equal(log.at(-1),'next');assert(p.isOpen());assert.equal(p.state().phase,'handoff');assert(p.handleKey({keyCode:13}));
+    p.back();assert(!p.isOpen());assert.deepEqual(log.slice(-2),['abort','close']);
+    // A film with nothing after it simply stops.
+    p.open({urls:['https://example.org/film.mp4']});v.events.loadedmetadata();v.ended=true;v.events.ended();
+    assert.equal(get('up-next').hidden,true);assert.equal(get('play-label').textContent,'重播');p.close();
+});
+
+test('a live channel fails over to its other addresses and steps between channels',async()=>{
+    const {player:p,video:v}=player(),steps=[];
+    p.open({title:'一台',urls:['https://example.org/1.m3u8','https://example.org/2.m3u8'],live:true,onStep:d=>steps.push(d)});
+    v.events.error();await Promise.resolve();assert(v.src.endsWith('2.m3u8'));
+    v.duration=Infinity;v.events.loadedmetadata();v.events.playing();
+    assert(p.handleKey({keyCode:33}));assert(p.handleKey({keyCode:34}));assert.deepEqual(steps,[1,-1]);
+    assert(p.handleKey({keyCode:417}));assert.equal(v.currentTime,0);p.close();
 });

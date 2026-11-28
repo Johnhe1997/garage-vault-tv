@@ -107,6 +107,8 @@ window.DanboLibrary = (() => {
       watch(cb) {listeners.add(cb);return ()=>listeners.delete(cb);},
       stop(){stopped=true;listeners.clear();},
       retry() {origins.forEach(o=>{o.error=false;});},
+      // Every title up to the end of this page, for a wall that grows as the viewer scrolls.
+      upTo(page) {return titles.slice(0,page*pageSize);},
       state(page) {
         const start=(page-1)*pageSize;
         return {items:titles.slice(start,start+pageSize),lastPage:Math.max(1,Math.ceil(titles.length/pageSize)),more:more(),next:titles.length>start+pageSize,

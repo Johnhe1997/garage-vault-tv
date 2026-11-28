@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#15171a">
+  <meta name="theme-color" content="#000000">
   <title>车房宝库</title>
   <link rel="stylesheet" href="app.css">
+  <script defer src="ui.js"></script>
   <script defer src="poster-index.js"></script>
   <script defer src="posters.js"></script>
   <script defer src="player.js"></script>
@@ -14,42 +15,81 @@
   <script defer src="app.js"></script>
 </head>
 <body>
+  <div id="ambient" aria-hidden="true"><canvas width="32" height="18"></canvas><canvas width="32" height="18"></canvas></div>
   <div id="shell">
-    <header>
-      <nav class="top-row" aria-label="主导航">
-        <button class="brand" data-tab="discover"><img src="rockstar.png" alt="">车房宝库</button>
-        <button class="live-link" data-tab="live"><span class="mark-live" aria-hidden="true">▷</span>直播</button>
-        <button id="source" class="source" hidden></button>
+    <header id="topbar">
+      <div class="brand"><img src="rockstar.png" alt=""><span>车房宝库</span></div>
+      <nav id="nav" aria-label="主导航" data-enter>
+        <button data-tab="home">首页</button>
+        <button data-tab="movie">电影</button>
+        <button data-tab="series">剧集</button>
+        <button data-tab="shows">综艺</button>
+        <button data-tab="library">片库</button>
+        <button data-tab="live">直播</button>
+      </nav>
+      <div class="top-tools">
+        <button data-tab="search" data-icon="search"><span class="label">搜索</span></button>
+        <button data-tab="mine" data-icon="person"><span class="label">我的</span></button>
         <time id="clock"></time>
-      </nav>
-      <nav id="category-bar" aria-label="节目栏目"><button data-tab="library">全部片库</button></nav>
-      <nav id="shortcuts" aria-label="个人片库">
-        <button data-tab="history"><span class="mark-history" aria-hidden="true"></span>历史</button>
-        <button data-tab="search"><span class="mark-search" aria-hidden="true"></span>搜索</button>
-        <button data-tab="favorites"><span aria-hidden="true">★</span>收藏</button>
-        <span id="list-date"></span><button id="filter-open" hidden>筛选</button>
-      </nav>
+      </div>
     </header>
     <main id="main" tabindex="-1"></main>
   </div>
+
   <div id="picker" class="veil" role="dialog" aria-modal="true" aria-labelledby="picker-title" hidden>
     <section class="sheet"><h2 id="picker-title"></h2><div id="choices"></div></section>
   </div>
-  <div id="filter-sheet" class="veil" role="dialog" aria-modal="true" aria-labelledby="filter-heading" hidden>
-    <section class="sheet facet-sheet"><h2 id="filter-heading"></h2><div id="facet-rows"></div>
-      <div class="facet-actions"><button id="apply-filters" class="primary">应用筛选</button><button id="reset-filters">重置</button><button id="cancel-filters">取消</button></div>
+  <div id="filter-sheet" class="veil side" role="dialog" aria-modal="true" aria-labelledby="filter-heading" hidden>
+    <section class="sheet facet-sheet">
+      <h2 id="filter-heading"></h2>
+      <div id="facet-rows"></div>
+      <div class="facet-actions">
+        <button id="apply-filters" class="primary">查看结果</button>
+        <button id="reset-filters">重置</button>
+        <button id="cancel-filters">取消</button>
+      </div>
     </section>
   </div>
-  <section id="player" aria-label="播放器" hidden>
-    <video id="video" playsinline preload="metadata"></video>
+
+  <section id="player" aria-label="播放器" data-phase="idle" hidden>
+    <video id="video" playsinline preload="auto"></video>
+    <div id="player-wait"><i aria-hidden="true"></i><p id="player-status" role="status"></p></div>
+    <div id="player-flash" aria-hidden="true"></div>
     <div id="player-controls">
-      <p id="player-source"></p><h2 id="player-title"></h2><p id="player-status" role="status"></p>
-      <div id="player-actions">
-        <button id="play-toggle">暂停</button><button id="rewind">后退 30 秒</button>
-        <button id="forward">前进 30 秒</button><button id="next-stream" hidden>换线路</button>
-        <button id="leave-player">返回</button>
+      <div class="osd-top">
+        <button id="leave-player" data-icon="back" aria-label="退出播放"></button>
+        <div class="osd-heading">
+          <h2 id="player-title"></h2>
+          <p id="player-source"></p>
+        </div>
+        <div class="osd-clock"><time id="player-clock"></time><span id="player-ends"></span></div>
+      </div>
+      <div class="osd-bottom">
+        <div id="player-timeline">
+          <span id="time-now"></span>
+          <button id="scrubber" aria-label="播放进度，按左右键快退或快进">
+            <span class="track"><i id="bar-buffer"></i><i id="bar-played"></i><b id="bar-thumb"></b></span>
+          </button>
+          <span id="time-left"></span>
+        </div>
+        <div id="player-actions">
+          <button id="play-toggle"><span id="play-label" class="label">暂停</span></button>
+          <button id="restart" data-icon="restart"><span class="label">从头播放</span></button>
+          <button id="next-episode" data-icon="next" hidden><span class="label">下一集</span></button>
+          <button id="episodes-open" data-icon="list" hidden><span class="label">选集</span></button>
+          <button id="next-stream" data-icon="lines" hidden><span class="label">线路</span></button>
+          <button id="audio-open" data-icon="audio" hidden><span class="label">音轨</span></button>
+          <button id="subs-open" data-icon="captions" hidden><span class="label">字幕</span></button>
+        </div>
       </div>
     </div>
+    <aside id="player-panel" hidden><h3 id="panel-title"></h3><div id="panel-list"></div></aside>
+    <div id="up-next" hidden>
+      <p class="eyebrow">即将播放</p>
+      <h3 id="up-next-title"></h3>
+      <div class="up-next-actions"><button id="up-next-play" class="primary"></button><button id="up-next-cancel">取消</button></div>
+    </div>
   </section>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

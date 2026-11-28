@@ -64,7 +64,7 @@ function readDocument(address,supplied=false,hops=0,deadline=Date.now()+11000,me
             if (error) reject(error); else resolve(value);
         }
         const request = client.get(checked, {lookup:media?publicLookup.bind(null,client===https):undefined,headers: {
-            'User-Agent': 'DanboTV-webOS/0.5',
+            'User-Agent': 'DanboTV-webOS/0.6',
             'Accept': supplied ? 'application/json, text/plain, */*' : 'text/plain, */*',
             ...(header?{Range:'bytes=0-'+(headerBytes-1)}:{}),
             'Accept-Encoding': 'identity'

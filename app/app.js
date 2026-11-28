@@ -1,35 +1,68 @@
 'use strict';
 (() => {
+  const {el,button,action,icon,clock:stamp}=window.DanboUI;
   const $ = id => document.getElementById(id);
-  const main = $('main'), picker = $('picker'), sourceButton = $('source');
-  const player = window.DanboPlayer;
-  const tabs = {library:'全部片库',search:'搜索',live:'直播',history:'历史',favorites:'收藏'};
-  const discoverySource='douban';
-  let sections=[], sectionId='hot_gaia', discoverPage=1, draft={}, facetAnchor=null;
+  const main=$('main'), picker=$('picker'), sheet=$('filter-sheet');
+  const player=window.DanboPlayer, Library=window.DanboLibrary, Posters=window.DanboPosterLoader;
+  const discoverySource='douban', episodesPerPage=48;
+
+  // Each destination in the top bar. Film, series and variety pages share the same three views.
+  const groups={
+    movie:[{id:'hot_gaia',name:'热门',section:'hot_gaia'},
+      {id:'rank_list_movie',name:'榜单',section:'rank_list_movie'},
+      {id:'movie',name:'全部电影',section:'movie'}],
+    series:[{id:'tv_hot',name:'热播',section:'tv_hot'},
+      {id:'rank_series',name:'榜单',section:'rank_list_tv',only:{'榜单':['tv_real_time_hotest','tv_chinese_best_weekly','tv_global_best_weekly']}},
+      {id:'tv_series',name:'全部剧集',section:'tv',fixed:{'类型':'电视剧','综艺形式':''}}],
+    shows:[{id:'show_hot',name:'热播',section:'show_hot'},
+      {id:'rank_shows',name:'榜单',section:'rank_list_tv',only:{'榜单':['show_chinese_best_weekly','show_global_best_weekly']}},
+      {id:'tv_shows',name:'全部综艺',section:'tv',fixed:{'类型':'综艺','电视剧形式':''}}]
+  };
+  const libraryView={id:'library',name:'片库',local:true};
+  const shelves=[
+    {key:'hot_gaia',title:'热门电影',tab:'movie',view:'hot_gaia',section:'hot_gaia',values:{}},
+    {key:'tv_hot',title:'热播剧集',tab:'series',view:'tv_hot',section:'tv_hot',values:{}},
+    {key:'movie_weekly_best',title:'一周口碑电影榜',tab:'movie',view:'rank_list_movie',section:'rank_list_movie',values:{'榜单':'movie_weekly_best'},ranked:true},
+    {key:'show_hot',title:'热播综艺',tab:'shows',view:'show_hot',section:'show_hot',values:{}},
+    {key:'tv_chinese_best_weekly',title:'华语口碑剧集榜',tab:'series',view:'rank_series',section:'rank_list_tv',values:{'榜单':'tv_chinese_best_weekly'},ranked:true},
+    {key:'tv_american',title:'热播欧美剧',tab:'series',view:'tv_hot',section:'tv_hot',values:{type:'tv_american'}},
+    {key:'tv_animation',title:'热播动画',tab:'series',view:'tv_hot',section:'tv_hot',values:{type:'tv_animation'}}
+  ];
+
+  let sections=[], registry, site, liveSite;
+  let tab='home', detailView=null, version=0, heroIndex=0, heroImage=null, booted=false;
+  const chosen={movie:'hot_gaia',series:'tv_hot',shows:'show_hot',mine:'history'};
   const savedFilters=readSaved('filters',{});
   const preferences=savedFilters && typeof savedFilters==='object' && !Array.isArray(savedFilters) ? savedFilters : {};
-  const library = {page:1}, search = {draft:'',query:'',page:1}, live = {group:'',page:1};
-  let registry, site, liveSite, tab = 'library', detailView = null;
-  let version = 0, returnFocus = '', pickerAnchor, catalogScroll = 0;
-  const activeCalls = new Set();
-  const episodesPerPage=48;
-  const catalogs={},sourceTotals=new Map();
-  let unwatch=null;
+  const library={page:1}, search={draft:'',query:'',page:1}, live={group:''};
+  const catalogs={}, sourceTotals=new Map(), feeds=new Map(), shelfCache=new Map();
+  const activeCalls=new Set();
+  let unwatch=null, nearEnd=null, cleanups=[];
+  let returnFocus='', catalogScroll=0, pickerAnchor=null, facetAnchor=null, facetDraft=null;
+  let pointer=false, pointerX=-1, pointerY=-1, toastTimer=0;
 
+  // ---------- Saved state ----------
   function readSaved(key, otherwise) {
-    try { const value = localStorage.getItem('danbo.' + key); return value ? JSON.parse(value) : otherwise; }
+    try { const value=localStorage.getItem('danbo.'+key); return value ? JSON.parse(value) : otherwise; }
     catch (_) { return otherwise; }
   }
-  function store(key, value) { try { localStorage.setItem('danbo.' + key, JSON.stringify(value)); } catch (_) {} }
+  function store(key, value) { try { localStorage.setItem('danbo.'+key, JSON.stringify(value)); } catch (_) {} }
   function validSaved(r) {return !!(r && typeof r.source==='string' && r.movie?.id && typeof r.movie.title==='string');}
-  function sameSaved(source,movie,r) {return window.DanboLibrary.sameWork(source,movie,r.source,r.movie);}
+  function sameSaved(source,movie,r) {return Library.sameWork(source,movie,r.source,r.movie);}
   function historyItems() {
-    const records = readSaved('history', []);
+    const records=readSaved('history',[]);
     return Array.isArray(records) ? records.filter(validSaved).slice(0,60) : [];
   }
   function savedFavorites() {
     const value=readSaved('favorites',[]);
     return Array.isArray(value) ? value.filter(validSaved).slice(0,200) : [];
+  }
+  function unfinished(r) {return !r.ended && r.position>5 && (!r.duration || r.position+10<r.duration);}
+  function record(source, movie, episode, track, position, duration, ended, edition) {
+    const rest=historyItems().filter(r=>r.source!==source || r.movie.id!==movie.id);
+    const {id,title,picture,year,kind,remark,area,subject,family}=movie;
+    rest.unshift({source,movie:{id,title,picture,year,kind,remark,area,subject,family},episode,track,position,duration,ended,...(edition?{edition}:{})});
+    store('history',rest.slice(0,60));
   }
   function favoriteButton(source,movie) {
     const current=()=>savedFavorites().some(r=>sameSaved(source,movie,r));
@@ -40,379 +73,827 @@
         const {id,title,picture,year,remark,kind,rating,area,subject,family}=movie;
         list.unshift({source,movie:{id,title,picture,year,remark,kind,rating,area,subject,family}});
       }
-      store('favorites',list.slice(0,200)); refresh();
+      store('favorites',list.slice(0,200));refresh();
+      toast(current()?'已加入收藏':'已取消收藏');
     },'favorite');
-    function refresh() { const active=current(); b.textContent=active?'已收藏':'收藏'; b.setAttribute('aria-pressed',String(active)); }
-    refresh(); return b;
+    function refresh() {
+      const active=current();
+      b.replaceChildren(icon(active?'check':'plus'),el('span','label',active?'已收藏':'收藏'));
+      b.setAttribute('aria-pressed',String(active));
+    }
+    refresh();return b;
   }
-  function record(source, movie, episode, track, position, duration, ended,edition) {
-    const rest = historyItems().filter(r => r.source !== source || r.movie.id !== movie.id);
-    const {id,title,picture,year,kind,remark,area,subject,family} = movie;
-    rest.unshift({source,movie:{id,title,picture,year,kind,remark,area,subject,family},episode,track,position,duration,ended,...(edition?{edition}:{})});
-    store('history',rest.slice(0,60));
-  }
-  function api(method, params = {}) {
+
+  // ---------- The television's catalogue service ----------
+  function api(method, params={}) {
     return new Promise((resolve, reject) => {
-      if (typeof WebOSServiceBridge !== 'function') { reject(new Error('电视数据服务未就绪。')); return; }
-      const bridge = new WebOSServiceBridge();
-      let complete = false;
+      if(typeof WebOSServiceBridge!=='function') { reject(new Error('电视数据服务未就绪。')); return; }
+      const bridge=new WebOSServiceBridge();
+      let complete=false;
       activeCalls.add(bridge);
       function done(error, data) {
-        if (complete) return;
-        complete = true; clearTimeout(timer); activeCalls.delete(bridge);
-        if (error) reject(error); else resolve(data);
+        if(complete)return;
+        complete=true;clearTimeout(timer);activeCalls.delete(bridge);
+        if(error)reject(error); else resolve(data);
       }
-      const timer = setTimeout(() => {
+      const timer=setTimeout(()=>{
         done(new Error('片源响应超时，可重试或切换片源。'));
         try { bridge.cancel(); } catch (_) {}
       }, method==='discover' && (params.values?.['地区']==='国外' || params.values?.['类型']==='综艺') ? 55000 : 26000);
-      bridge.onservicecallback = raw => {
+      bridge.onservicecallback=raw=>{
         try {
-          const reply = JSON.parse(raw);
+          const reply=JSON.parse(raw);
           done(reply.returnValue ? null : new Error(reply.errorText || '电视数据服务暂时不可用。'), reply.data);
         } catch (e) { done(e); }
       };
-      try { bridge.call('luna://com.local.danbotv.catalog/' + method, JSON.stringify(params)); }
+      try { bridge.call('luna://com.local.danbotv.catalog/'+method, JSON.stringify(params)); }
       catch (error) { done(error); }
     });
   }
-  function el(tag, cls, content) {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (content !== undefined) node.textContent = content;
-    return node;
+
+  // ---------- Focus ----------
+  // Scrolling is animated here rather than by the browser, so that a second key press made
+  // while the page is still gliding is measured against where things will come to rest.
+  const motion=new Map();
+  function glide(scroller,x,y,quick) {
+    x=Math.max(0,Math.min(x,scroller.scrollWidth-scroller.clientWidth));
+    y=Math.max(0,Math.min(y,scroller.scrollHeight-scroller.clientHeight));
+    const running=motion.get(scroller);
+    if(running)cancelAnimationFrame(running.frame);
+    const fromX=scroller.scrollLeft, fromY=scroller.scrollTop;
+    if(quick || Math.abs(x-fromX)<1 && Math.abs(y-fromY)<1) {
+      motion.delete(scroller);scroller.scrollLeft=x;scroller.scrollTop=y;return;
+    }
+    const state={x,y,frame:0}, began=performance.now();
+    motion.set(scroller,state);
+    (function step(now) {
+      const t=Math.min(1,Math.max(0,(now-began)/260)), eased=1-Math.pow(1-t,3);
+      scroller.scrollLeft=fromX+(x-fromX)*eased;scroller.scrollTop=fromY+(y-fromY)*eased;
+      if(t<1)state.frame=requestAnimationFrame(step); else motion.delete(scroller);
+    })(began);
   }
-  function button(label, run, key, cls) {
-    const node = el('button', cls, label);
-    node.type = 'button';
-    if (key) node.dataset.key = key;
-    if (run) node.onclick = run;
-    return node;
+  function restingAt(scroller) {
+    const state=motion.get(scroller);
+    return state ? {x:state.x,y:state.y} : {x:scroller.scrollLeft,y:scroller.scrollTop};
   }
-  function focus(node) {
-    if (!node) return;
+  function settledRect(node) {
+    const r=node.getBoundingClientRect();
+    let dx=0, dy=0;
+    for(const [scroller,state] of motion)if(scroller!==node && scroller.contains(node)) {
+      dx+=state.x-scroller.scrollLeft;dy+=state.y-scroller.scrollTop;
+    }
+    return {left:r.left-dx,right:r.right-dx,top:r.top-dy,bottom:r.bottom-dy,width:r.width,height:r.height};
+  }
+  // Bring the focused control into view: a shelf slides sideways, the page keeps the whole row on screen.
+  function reveal(node,quick) {
+    const lane=node.closest('.h-scroll');
+    if(lane) {
+      const a=lane.getBoundingClientRect(), b=settledRect(node);
+      const pad=parseFloat(getComputedStyle(lane).paddingLeft) || 0;
+      const dx=b.left<a.left+pad ? b.left-(a.left+pad) : b.right>a.right-pad ? b.right-(a.right-pad) : 0;
+      if(Math.abs(dx)>1)glide(lane,restingAt(lane).x+dx,lane.scrollTop,quick);
+    }
+    if(main.contains(node)) {
+      const block=node.closest('[data-reveal]');
+      if(block && block.dataset.reveal==='top') {glide(main,0,0,quick);return;}
+      const frame=main.getBoundingClientRect();
+      let r=settledRect(block || node);
+      if(r.height>frame.height*.86)r=settledRect(node);
+      const top=frame.top+frame.height*.04, bottom=frame.bottom-frame.height*.08;
+      const dy=r.top<top ? r.top-top : r.bottom>bottom ? r.bottom-bottom : 0;
+      if(Math.abs(dy)>1)glide(main,0,restingAt(main).y+dy,quick);
+    } else if(node.closest('.sheet,#player-panel'))node.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function focus(node,quick) {
+    if(!node)return;
     try { node.focus({preventScroll:true}); } catch (_) { node.focus(); }
-    if (main.contains(node) || picker.contains(node) || $('filter-sheet').contains(node) || $('category-bar').contains(node)) node.scrollIntoView({block:'nearest', inline:'nearest'});
+    reveal(node,quick);
   }
   function canRestore(previous) {
-    if(!picker.hidden || !$('filter-sheet').hidden || player.isOpen())return false;
+    if(!picker.hidden || !sheet.hidden || player.isOpen())return false;
     const active=document.activeElement;
-    return active===document.body || active===main || active===previous || !active?.isConnected;
+    return !active || active===document.body || active===main || active===previous || !active.isConnected;
+  }
+  function focusKey(key) { return key ? [...main.querySelectorAll('[data-key]')].find(node=>node.dataset.key===key) : null; }
+  function activeTab() { return document.querySelector('#topbar [data-tab="'+tab+'"]'); }
+  function scope() { return player.isOpen() ? player.scope() : !sheet.hidden ? sheet : !picker.hidden ? picker : $('shell'); }
+  function navigate(direction,quick) {
+    const root=scope();
+    const items=[...root.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(n=>n.getClientRects().length);
+    const current=document.activeElement;
+    if(!items.includes(current)) {
+      focus(root.querySelector('[aria-pressed="true"]') || (root===$('shell') && activeTab()) || items[0],quick);return;
+    }
+    const a=settledRect(current);
+    const horizontal=direction==='left' || direction==='right';
+    const sign=direction==='left' || direction==='up' ? -1 : 1;
+    const ax=(a.left+a.right)/2, ay=(a.top+a.bottom)/2;
+    function pick(list) {
+      if(horizontal) {
+        let best=null, score=Infinity;
+        for(const n of list) {
+          if(n===current)continue;
+          const b=settledRect(n), forward=((b.left+b.right)/2-ax)*sign;
+          if(forward<2 || Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<1)continue;
+          const cost=forward+Math.abs((b.top+b.bottom)/2-ay)*1.8;
+          if(cost<score) {best=n;score=cost;}
+        }
+        return best;
+      }
+      // Up and down go to the nearest row first, then to the closest control within that row.
+      const rows=[];
+      for(const n of list) {
+        if(n===current)continue;
+        const b=settledRect(n);
+        if(sign<0 ? b.bottom>a.top+3 : b.top<a.bottom-3)continue;
+        rows.push({n,b,gap:sign<0 ? a.top-b.bottom : b.top-a.bottom});
+      }
+      if(!rows.length)return null;
+      const nearest=rows.reduce((x,y)=>y.gap<x.gap ? y : x).b;
+      const row=rows.filter(({b})=>!(sign<0 ? b.bottom<=nearest.top+3 : b.top>=nearest.bottom-3));
+      // Coming down from the top bar lands on the row's selected control, or on its first one.
+      if(entering) {
+        const chosen=row.filter(({n})=>n.getAttribute('aria-pressed')==='true');
+        return (chosen.length ? chosen : row).reduce((x,y)=>y.b.left<x.b.left ? y : x).n;
+      }
+      let best=null, score=Infinity;
+      for(const {n,b} of row) {
+        const apart=Math.max(0,b.left-a.right,a.left-b.right);
+        const cost=apart*4+Math.abs((b.left+b.right)/2-ax);
+        if(cost<score) {best=n;score=cost;}
+      }
+      return best;
+    }
+    // Left and right stay inside a shelf instead of jumping to whatever sits beside it.
+    const lane=horizontal ? current.closest('.h-scroll') : null;
+    // Content that has scrolled up behind the top bar still counts as below it.
+    let pool=items;
+    const inPage=root===$('shell') && main.contains(current), entering=root===$('shell') && !inPage && direction==='down';
+    if(root===$('shell')) {
+      if(!inPage && direction==='up')return;
+      pool=items.filter(n=>main.contains(n)===(inPage || direction==='down'));
+    }
+    let best=lane ? pick(pool.filter(n=>lane.contains(n))) : pick(pool);
+    if(lane && !best)return;
+    if(!best && inPage && direction==='up')best=activeTab();
+    if(best && !horizontal) {
+      // Arriving at a set of tabs or choices lands on the one that is selected.
+      const zone=best.closest('[data-enter]');
+      if(zone && !zone.contains(current)) {
+        const selected=zone.querySelector('[aria-current],[aria-pressed="true"]');
+        if(selected && items.includes(selected))best=selected;
+      }
+    }
+    focus(best,quick);
+  }
+
+  // ---------- Small building blocks ----------
+  function toast(text) {
+    const node=$('toast');
+    node.textContent=text;node.hidden=false;
+    clearTimeout(toastTimer);toastTimer=setTimeout(()=>{node.hidden=true;},2200);
+  }
+  function label(list, id) { const hit=list.find(entry=>entry.id===id); return hit ? hit.name : ''; }
+  function notice(message, retry, busy) {
+    const box=el('div','notice');box.setAttribute('role','status');
+    if(busy) {const ring=el('i','spinner');ring.style.display='inline-block';box.append(ring);}
+    box.append(el('p','',message));
+    if(retry)box.append(button('重试',retry,'retry'));
+    return box;
   }
   function clearMain() {
-    window.DanboPosterLoader.release(main);
+    for(const dispose of cleanups.splice(0))dispose();
+    for(const state of motion.values())cancelAnimationFrame(state.frame);
+    motion.clear();
+    nearEnd=null;
+    Posters.release(main);
     main.replaceChildren();main.scrollTop=0;
   }
-  function focusKey(key) { return [...main.querySelectorAll('[data-key]')].find(node => node.dataset.key === key); }
-  function activeTab() { return tab==='discover' ? document.querySelector('#category-bar [aria-current]') : document.querySelector('nav button[data-tab="'+tab+'"]'); }
-  function label(list, id) { const hit = list.find(entry => entry.id === id); return hit ? hit.name : ''; }
-  function heading(text) {
-    const head = el('div','heading'); head.append(el('h1','',text));
-    main.append(head); return head;
+
+  // Ambient colour: the focused poster is drawn into a tiny canvas and stretched across the screen.
+  const washes=[...document.querySelectorAll('#ambient canvas')];
+  let washIndex=0, washKey='', washTimer=0;
+  function tint(image,key) {
+    if(!image || !image.naturalWidth || key===washKey)return;
+    washKey=key;clearTimeout(washTimer);
+    washTimer=setTimeout(()=>{
+      const next=washes[washIndex^=1], ctx=next.getContext('2d');
+      if(!ctx)return;
+      const scale=Math.max(next.width/image.naturalWidth,next.height/image.naturalHeight);
+      const w=image.naturalWidth*scale, h=image.naturalHeight*scale;
+      try { ctx.drawImage(image,(next.width-w)/2,(next.height-h)*.3,w,h); } catch (_) { return; }
+      next.classList.add('on');washes[washIndex^1].classList.remove('on');
+    },160);
   }
-  function notice(container, message, retry) {
-    const box = el('div','notice'); box.setAttribute('role','status');box.append(el('p','',message));
-    if (retry) box.append(button('重试', retry, 'retry'));
-    container.append(box); return box;
+  function untint() {
+    washKey='';clearTimeout(washTimer);
+    washes.forEach(c=>c.classList.remove('on'));
   }
-  function artwork(movie,fromDiscovery) {
-    const art=el('span','art'),placeholder=el('span','fallback'),img=el('img','poster');
+  function syncVivid() {
+    const vivid=!!detailView || tab==='home' && main.scrollTop<40;
+    document.body.classList.toggle('vivid',vivid);
+    if(vivid && !detailView && heroImage)tint(heroImage.image,heroImage.key);
+  }
+  main.addEventListener('scroll',()=>{
+    syncVivid();
+    if(nearEnd && main.scrollTop+main.clientHeight>main.scrollHeight-main.clientHeight*.9)nearEnd();
+  });
+  main.addEventListener('focusin',e=>{
+    const tile=e.target.closest && e.target.closest('.card');
+    const image=tile && tile.querySelector('img.poster');
+    if(image && image.src && image.complete && !detailView && !(tab==='home' && main.scrollTop<40))tint(image,image.src);
+  });
+
+  function artwork(movie,fromDiscovery,onShow) {
+    const art=el('span','art'), placeholder=el('span','fallback',movie.title), img=el('img','poster');
     art.setAttribute('aria-hidden','true');img.alt='';art.append(placeholder,img);
-    window.DanboPosterLoader.attach(art,img,movie,site,fromDiscovery,api);
+    Posters.attach(art,img,movie,site,fromDiscovery,api,onShow);
     return art;
   }
-  function card(movie,source,fromHistory) {
-    const key='movie-'+source+'-'+movie.id;
-    const tile=button('',()=>openDetail(source,movie,key),key,'card');
-    const sub=fromHistory || [movie.rank?'第 '+movie.rank+' 名':'',movie.rating?movie.rating+' 分':'',movie.year,movie.kind,movie.remark].filter(Boolean).join(' · ');
-    const copy=el('span','card-copy');
-    copy.append(el('strong','',movie.title),el('small','',sub));
-    tile.append(artwork(movie,source===discoverySource),copy);
-    tile.title=movie.title;tile.setAttribute('aria-label',movie.title+(sub?'，'+sub:''));
+  function card(movie,source,options={}) {
+    const key=(options.prefix || 'movie')+'-'+source+'-'+movie.id;
+    const tile=button('',()=>openDetail(source,movie,key,!!options.autoplay),key,'card');
+    const art=artwork(movie,source===discoverySource), rank=options.ranked ? movie.rank || options.rank : 0;
+    if(rank)art.append(el('span','scrim'),el('span','rank',String(rank)));
+    if(options.progress>0) {
+      const bar=el('span','progress'), fill=el('i');
+      fill.style.width=Math.round(Math.min(1,options.progress)*100)+'%';bar.append(fill);
+      art.append(el('span','scrim'),bar);
+    }
+    const copy=el('span','card-copy'), small=el('small');
+    let spoken=options.sub || '';
+    if(options.sub!==undefined)small.textContent=options.sub;
+    else {
+      const rest=[movie.year,movie.kind,movie.remark].filter(Boolean).join(' · ');
+      if(movie.rating)small.append(el('b','','★ '+movie.rating));
+      small.append((movie.rating && rest ? ' · ' : '')+rest);
+      spoken=[rank?'第 '+rank+' 名':'',movie.rating?movie.rating+' 分':'',rest].filter(Boolean).join('，');
+    }
+    copy.append(el('strong','',movie.title),small);
+    tile.append(art,copy);
+    tile.title=movie.title;tile.setAttribute('aria-label',movie.title+(spoken?'，'+spoken:''));
     return tile;
   }
-  function pagination(container, data, turn) {
-    const known=Number.isInteger(data.pages);
-    if (data.page<=1 && (known ? data.pages<=1 : !data.hasMore)) return;
-    const bar = el('div','pages');
-    const prev = button('上一页', () => turn(data.page-1), 'prev'), next = button('下一页', () => turn(data.page+1), 'next');
-    prev.disabled = data.page <= 1; next.disabled = known ? data.page>=data.pages : !data.hasMore;
-    bar.append(prev, el('span','',known ? data.page+' / '+data.pages : '第 '+data.page+' 页'), next); container.append(bar);
+  function metaLine(node,movie,extra=[],badges=[]) {
+    node.replaceChildren();
+    if(movie.rating) {const score=el('span','score');score.append(icon('star'),movie.rating);node.append(score);}
+    for(const part of extra.filter(Boolean))node.append(el('span','',part));
+    for(const badge of badges)node.append(el('i','badge',badge));
   }
+  function qualityBadges(text) {
+    const out=[];
+    for(const part of String(text || '').split(' · ')) {
+      let m;
+      if((m=/^(\d+)p$/.exec(part))) {const h=Number(m[1]);out.push(h>=2160?'4K':h>=1440?'2K':h+'P');}
+      else if((m=/^(\d+)×(\d+)$/.exec(part))) {const w=Number(m[1]);out.push(w>=3800?'4K':w>=2500?'2K':w>=1900?'1080P':w>=1260?'720P':part);}
+      else if(['杜比视界','HDR','HLG','杜比全景声'].includes(part))out.push(part);
+      else if((m=/^(\d+) 声道$/.exec(part))) {const c=Number(m[1]);if(c>=6)out.push(c>=8?'7.1':'5.1');}
+      else if((m=/^([\d.]+) fps$/.exec(part)) && Number(m[1])>=48)out.push(Math.round(Number(m[1]))+' FPS');
+    }
+    return out;
+  }
+
+  // ---------- Sheets ----------
   function showPicker(title, options, current, anchor, select) {
-    $('picker-title').textContent = title;
-    const choices = $('choices'); choices.replaceChildren();
-    pickerAnchor = anchor;
-    for (const option of options) {
-      const item = button(option.name, () => { closePicker(); select(option.id); });
-      item.setAttribute('aria-pressed', String(option.id === current));
+    $('picker-title').textContent=title;
+    const choices=$('choices');choices.replaceChildren();choices.className='';
+    pickerAnchor=anchor;
+    for(const option of options) {
+      const item=button(option.name,()=>{closePicker();select(option.id);});
+      item.setAttribute('aria-pressed',String(option.id===current));
       choices.append(item);
     }
-    picker.hidden = false;
+    picker.hidden=false;
     focus(choices.querySelector('[aria-pressed="true"]') || choices.querySelector('button'));
   }
   function closePicker() {
-    picker.hidden = true;
-    if (pickerAnchor && pickerAnchor.isConnected) focus(pickerAnchor);
+    picker.hidden=true;
+    if(pickerAnchor && pickerAnchor.isConnected)focus(pickerAnchor);
   }
-  function selectedSection() { return tab==='library' ? window.DanboLibrary.section : sections.find(s=>s.id===sectionId); }
-  function activeFields(section) {
-    const result={};
-    for(const f of section.fields) {
-      const current=(preferences[section.id] || {})[f.key];
-      result[f.key]=(f.value.find(v=>v.v===current) || f.value[0]).v;
+  function showSources(anchor) {
+    pickerAnchor=anchor;$('picker-title').textContent='已接入的片源';
+    const choices=$('choices');choices.replaceChildren();choices.className='';
+    const origins=catalogs.library?.session.origins || [];
+    for(const origin of registry.sites) {
+      const state=origins.find(o=>o.site.id===origin.id), count=sourceTotals.get(origin.id);
+      const info=[state?.error ? '暂未响应' : Number.isFinite(count) ? count.toLocaleString()+' 部' : '',origin.searchable===false ? '仅支持浏览' : ''].filter(Boolean).join(' · ');
+      const row=el('p');row.append(el('b','',origin.name),info || '已接入');choices.append(row);
     }
+    const close=button('好',closePicker,'close-origins','closer');choices.append(close);
+    picker.hidden=false;focus(close);
+  }
+  function showReading(view) {
+    pickerAnchor=view.synopsisToggle;$('picker-title').textContent=view.movie.title;
+    const choices=$('choices');choices.replaceChildren();choices.className='reading-mode';
+    const m=view.data || {};
+    const text=[m.director?'导演　'+m.director:'',m.actors?'主演　'+m.actors:'',m.synopsis || ''].filter(Boolean).join('\n\n');
+    const close=button('好',closePicker,'close-reading','closer');
+    choices.append(el('div','reading',text),close);
+    picker.hidden=false;focus(close);
+  }
+  function confirmSheet(title,okLabel,anchor,run) {
+    showPicker(title,[{id:'no',name:'取消'},{id:'yes',name:okLabel}],'no',anchor,choice=>{if(choice==='yes')run();});
+  }
+
+  // ---------- Filters ----------
+  function fieldsOf(view) {
+    if(view.local)return Library.section.fields;
+    const section=sections.find(s=>s.id===view.section);
+    if(!section)return [];
+    return section.fields.filter(f=>!(view.fixed && Object.prototype.hasOwnProperty.call(view.fixed,f.key))).map(f=>{
+      const allowed=view.only && view.only[f.key];
+      return allowed ? {...f,value:f.value.filter(v=>allowed.includes(v.v))} : f;
+    }).filter(f=>f.value.length);
+  }
+  function valuesOf(view) {
+    const saved=preferences[view.id] || {}, result={...(view.fixed || {})};
+    for(const f of fieldsOf(view))result[f.key]=(f.value.find(v=>v.v===saved[f.key]) || f.value[0]).v;
     return result;
   }
-  function populateSections() {
-    const bar=$('category-bar');
-    for(const section of sections) {
-      const b=button(section.name,()=>{
-        if(tab==='discover' && !detailView && sectionId===section.id) {openFacets(b);return;}
-        sectionId=section.id;discoverPage=1;tab='discover';detailView=null;draw();
-      });
-      b.dataset.section=section.id;bar.append(b);
+  function choose(view,changes) {
+    const next={...(preferences[view.id] || {}),...changes};
+    for(const key of Object.keys(view.fixed || {}))delete next[key];
+    preferences[view.id]=next;store('filters',preferences);
+  }
+  function resetPages() {library.page=1;}
+  // Short lists of choices sit on the page; long ones open in a side sheet.
+  function facetBar(view,redraw) {
+    const fields=fieldsOf(view), values=valuesOf(view);
+    const inline=fields.filter(f=>f.value.length<=8), rest=fields.filter(f=>f.value.length>8);
+    if(!inline.length && !rest.length)return null;
+    const bar=el('div','facets h-scroll');bar.dataset.reveal='top';
+    for(const field of inline) {
+      const group=el('div','group');group.setAttribute('data-enter','');group.setAttribute('role','group');group.setAttribute('aria-label',field.name);
+      if(inline.length>1 || rest.length)group.append(el('span','',field.name));
+      for(const choice of field.value) {
+        const key='facet-'+field.key+'-'+choice.v;
+        const b=button(choice.n,()=>{choose(view,{[field.key]:choice.v});resetPages();redraw(key);},key,'chip');
+        b.setAttribute('aria-pressed',String(values[field.key]===choice.v));group.append(b);
+      }
+      bar.append(group);
     }
+    if(rest.length) {
+      const active=rest.filter(f=>values[f.key]!==f.value[0].v).map(f=>f.value.find(v=>v.v===values[f.key]).n);
+      const open=action('filter',active.length ? active.join(' · ') : '筛选',()=>openFacets(view,rest,open,redraw),'open-filter','open-filter'+(active.length?' primary':''));
+      bar.append(open);
+    }
+    return bar;
   }
   function closeFacets() {
-    $('filter-sheet').hidden=true;
-    if(facetAnchor && facetAnchor.isConnected) focus(facetAnchor);
+    sheet.hidden=true;facetDraft=null;
+    if(facetAnchor && facetAnchor.isConnected)focus(facetAnchor);
   }
-  function renderFacets(restoreField,restoreValue) {
-    const section=selectedSection(), rows=$('facet-rows'); rows.replaceChildren();
-    for(const field of section.fields) {
-      const row=el('section','facet-row');row.append(el('h3','',field.name));
-      const group=el('div','facet-options');group.setAttribute('role','group');group.setAttribute('aria-label',field.name);
-      for(const choice of field.value) {
-        const b=button(choice.n,()=>{
-          draft[field.key]=choice.v;
-          if (section.id==='tv') {
-            if(field.key==='类型' && choice.v==='综艺') draft['电视剧形式']='';
-            if(field.key==='类型' && choice.v==='电视剧') draft['综艺形式']='';
-            if(field.key==='电视剧形式' && choice.v) {draft['类型']='电视剧';draft['综艺形式']='';}
-            if(field.key==='综艺形式' && choice.v) {draft['类型']='综艺';draft['电视剧形式']='';}
-          }
-          renderFacets(field.key,choice.v);
-        });
-        b.dataset.field=field.key;b.dataset.value=choice.v;b.setAttribute('aria-pressed',String(draft[field.key]===choice.v));
+  function renderFacets(field,value) {
+    const rows=$('facet-rows');rows.replaceChildren();
+    for(const f of facetDraft.fields) {
+      const row=el('section','facet-row');row.append(el('h3','',f.name));
+      const group=el('div','facet-options');group.setAttribute('role','group');group.setAttribute('aria-label',f.name);group.setAttribute('data-enter','');
+      for(const choice of f.value) {
+        const b=button(choice.n,()=>{facetDraft.values[f.key]=choice.v;renderFacets(f.key,choice.v);},null,'chip');
+        b.dataset.field=f.key;b.dataset.value=choice.v;b.setAttribute('aria-pressed',String(facetDraft.values[f.key]===choice.v));
         group.append(b);
       }
       row.append(group);rows.append(row);
     }
     const options=[...rows.querySelectorAll('button')];
-    focus(options.find(b=>b.dataset.field===restoreField && b.dataset.value===restoreValue) || rows.querySelector('[aria-pressed="true"]'));
+    focus(options.find(b=>b.dataset.field===field && b.dataset.value===value) || rows.querySelector('[aria-pressed="true"]'),true);
   }
-  function openFacets(anchor) {
-    const section=selectedSection();if (!section) return;
-    facetAnchor=anchor;draft=activeFields(section);$('filter-heading').textContent=section.name.endsWith('筛选') ? section.name : section.name+' · 筛选';
-    $('filter-sheet').hidden=false;renderFacets();
+  function openFacets(view,fields,anchor,redraw) {
+    const values=valuesOf(view);
+    facetAnchor=anchor;
+    facetDraft={view,fields,redraw,values:Object.fromEntries(fields.map(f=>[f.key,values[f.key]]))};
+    $('filter-heading').textContent='筛选'+view.name.replace(/^全部/,'');
+    sheet.hidden=false;renderFacets();
   }
-  $('apply-filters').onclick=()=>{preferences[selectedSection().id]={...draft};store('filters',preferences);discoverPage=1;library.page=1;closeFacets();draw();};
+  $('apply-filters').onclick=()=>{
+    const {view,values,redraw}=facetDraft;
+    choose(view,values);resetPages();closeFacets();redraw('open-filter');
+  };
   $('cancel-filters').onclick=closeFacets;
-  $('reset-filters').onclick=()=>{draft=Object.fromEntries(selectedSection().fields.map(f=>[f.key,f.value[0].v]));renderFacets();};
-  $('filter-open').onclick=()=>openFacets($('filter-open'));
-  function clock() {
-    const date=new Date();const weekday='日一二三四五六'[date.getDay()];
-    $('clock').textContent=(date.getMonth()+1)+'月'+date.getDate()+'日 | 周'+weekday+' '+String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');
+  $('reset-filters').onclick=()=>{
+    for(const f of facetDraft.fields)facetDraft.values[f.key]=f.value[0].v;
+    renderFacets();
+  };
+
+  // ---------- Top bar ----------
+  function tick() {
+    const date=new Date();
+    $('clock').textContent=String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');
   }
-  clock();setInterval(clock,30000);
+  tick();setInterval(tick,20000);
   function updateHeader() {
     document.body.classList.toggle('with-detail',!!detailView);
-    document.querySelectorAll('nav [data-tab],nav [data-section]').forEach(b=>{
-      const active=b.dataset.section ? (tab==='discover' && b.dataset.section===sectionId) : b.dataset.tab===tab && tab!=='discover';
-      if (active) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    document.querySelectorAll('#topbar [data-tab]').forEach(b=>{
+      if(b.dataset.tab===tab)b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
     });
-    $('list-date').textContent='';
-    $('filter-open').hidden=!registry || !['library','discover'].includes(tab) || !!detailView;
-    sourceButton.hidden=!registry || !!detailView;
-    if (!sourceButton.hidden) sourceButton.textContent=tab==='live' ? '频道表 · '+label(registry.live,liveSite) : registry.sites.length+' 个点播源';
+    syncVivid();
   }
-  function showSources() {
-    if (tab==='live') {
-      showPicker('选择频道表',registry.live,liveSite,sourceButton,value=>{
-        liveSite=value;live.group='';live.page=1;store('live',value);draw();
-      });return;
-    }
-    pickerAnchor=sourceButton;$('picker-title').textContent='已接入的点播源';
-    const choices=$('choices');choices.replaceChildren();
-    const origins=catalogs.library?.session.origins || [];
-    for (const site of registry.sites) {
-      const state=origins.find(o=>o.site.id===site.id);
-      const count=sourceTotals.get(site.id);
-      const info=state?.error ? '暂未响应' : Number.isFinite(count) ? count.toLocaleString()+' 条' : '';
-      choices.append(el('p','source-status',[site.name,info,site.searchable===false?'仅支持浏览':''].filter(Boolean).join(' · ')));
-    }
-    const close=button('返回',closePicker,'close-origins');choices.append(close);picker.hidden=false;focus(close);
-  }
-  sourceButton.onclick=showSources;
-  function switchTab(value) {
+  function switchTab(value,key) {
     if(!registry)return;
-    if(value==='discover')value='library';
-    if(tab==='library' && value==='library' && !detailView && document.activeElement?.dataset.tab==='library') {
-      openFacets(document.activeElement);return;
-    }
-    tab=value;detailView=null;catalogScroll=0;draw();
+    tab=value;detailView=null;catalogScroll=0;draw(key?{key}:{});
   }
-  document.querySelectorAll('nav button[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+  document.querySelectorAll('#topbar button[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 
-  async function drawDiscovery(options,token) {
-    const section=selectedSection();
-    const body=el('div');main.append(body);notice(body,'正在读取'+section.name+'…');
-    const values=activeFields(section);
-    const changed=section.fields.filter(f=>values[f.key]!==f.value[0].v).map(f=>f.value.find(v=>v.v===values[f.key]).n);
-    const anchor=activeTab(),oldFocus=document.activeElement;
-    function stamp(date) {$('list-date').textContent=[...changed,date?('片单更新 '+date):''].filter(Boolean).join(' · ');}
-    stamp('');
-    try {
-      const data=await api('discover',{section:sectionId,values,page:discoverPage});
-      if(token!==version)return;
-      discoverPage=data.page;body.replaceChildren();stamp(data.asOf);
-      const grid=el('div','grid');body.append(grid);
-      data.items.forEach(m=>grid.append(card(m,discoverySource)));
-      if(data.partial)notice(body,'部分节目资料未能核对，可重试本页。',()=>draw({key:'first'}));
-      if(!data.items.length && !data.partial)notice(body,data.hasMore?'本页没有符合条件的节目，可继续翻页。':'没有符合这些条件的节目。');
-      pagination(body,data,n=>{discoverPage=n;draw({key:'first'});});
-      if(options.scroll)main.scrollTop=options.scroll;
-      if(canRestore(oldFocus)) {
-        const restore=focusKey(options.key) || (options.key==='first' ? grid.querySelector('button') || body.querySelector('.pages button:not(:disabled)') : anchor);
-        focus(restore || anchor);
+  // ---------- A growing wall of posters ----------
+  // More rows are read as the viewer nears the end, so there are no page buttons to aim at.
+  function drawFeed(spec,options,token) {
+    let feed=feeds.get(spec.key);
+    if(!feed) {
+      feed={items:[],page:0,more:true,asOf:'',partial:false};
+      feeds.set(spec.key,feed);
+      if(feeds.size>8)feeds.delete(feeds.keys().next().value);
+    }
+    const grid=el('div',spec.gridClass || 'grid'), tail=el('div','tail');
+    main.append(grid,tail);
+    const prior=document.activeElement;
+    let shown=0, busy=false, failed='', dry=0, restored=false;
+    function paint() {
+      const before=document.activeElement;
+      for(;shown<feed.items.length;shown++)grid.append(spec.render(feed.items[shown],shown,feed));
+      if(spec.onPaint)spec.onPaint(feed);
+      tail.replaceChildren();
+      if(busy)tail.append(el('i','spinner'));
+      else if(failed)tail.append(el('span','',failed),button('重试',()=>more(true),'retry'));
+      else if(feed.partial)tail.append(el('span','','部分节目资料未能核对'),button('重试',()=>{feed.page=Math.max(0,feed.page-1);feed.partial=false;more(true);},'retry'));
+      else if(!feed.items.length && !feed.more)tail.append(el('span','',spec.empty || '没有找到节目。'));
+      else if(!feed.more && feed.items.length>18)tail.append(el('span','','已经到底了'));
+      if(before && before!==document.body && !before.isConnected && canRestore(before))focus(focusKey(before.dataset.key) || grid.lastElementChild,true);
+      if(!restored && (feed.items.length || !busy && (feed.page>0 || failed || !feed.more))) {
+        restored=true;
+        const goal=focusKey(options.key) || (options.key==='first' ? grid.querySelector('button') : null);
+        if(goal && canRestore(prior)) {if(options.scroll)main.scrollTop=options.scroll;focus(goal,true);}
       }
-    } catch(e) {
-      if(token!==version)return;body.replaceChildren();notice(body,e.message,()=>draw());
-      if(canRestore(oldFocus))focus(anchor);
     }
+    async function more(force) {
+      if(busy || token!==version || !feed.more && !force)return;
+      busy=true;failed='';paint();
+      try {
+        const data=await spec.load(feed.page+1);
+        if(token!==version)return;
+        feed.page=Number(data.page) || feed.page+1;
+        feed.more=Number.isInteger(data.pages) ? feed.page<data.pages : !!data.hasMore;
+        feed.asOf=data.asOf || feed.asOf;feed.partial=!!data.partial;
+        if(spec.onData)spec.onData(data,feed);
+        const seen=new Set(feed.items.map(spec.id)), fresh=data.items.filter(m=>!seen.has(spec.id(m)));
+        feed.items.push(...fresh);
+        dry=fresh.length ? 0 : dry+1;
+      } catch (error) {
+        if(token!==version)return;
+        failed=error.message || '暂时无法读取。';
+      }
+      busy=false;paint();
+      // Keep reading until the first screen is full, without chasing an empty filter forever.
+      if(!failed && !feed.partial && feed.more && (dry ? dry<4 : main.scrollHeight<=main.clientHeight*1.5))more();
+    }
+    nearEnd=()=>more();
+    paint();
+    if(!feed.items.length || feed.more && main.scrollHeight<=main.clientHeight*1.5)more();
   }
 
-  function searchBar() {
-    const form = el('form','query-form'), field = el('input');
-    field.type='search'; field.maxLength=80; field.placeholder='输入片名'; field.setAttribute('aria-label','片名');
-    field.id='query'; field.dataset.key='query'; field.value=search.draft;
-    field.oninput = () => { search.draft=field.value; };
-    const submit = button('搜索',null,'submit','primary'); submit.type='submit';
-    form.onsubmit = e => {
-      e.preventDefault(); search.draft=field.value; search.query=field.value.trim(); search.page=1;
-      field.blur(); draw({key:'first'});
-    };
-    form.append(field,submit); main.append(form); return field;
+  // ---------- Home ----------
+  function shelfBlock(title,note) {
+    const block=el('section','shelf');block.dataset.reveal='';
+    const heading=el('h2','',title);
+    if(note)heading.append(el('small','',note));
+    const row=el('div','row h-scroll');
+    block.append(heading,row);
+    return {block,row,heading};
   }
-  function drawLibrary(options,token,body) {
+  function mountHero(hero,items) {
+    const copy=el('div','hero-copy'), art=el('div','hero-art');
+    const title=el('h1'), meta=el('p','meta'), dots=el('div','dots');
+    const current=()=>items[heroIndex%items.length];
+    const watch=action('play','立即观看',()=>openDetail(discoverySource,current(),'hero-play',true),'hero-play','primary');
+    const info=action('info','详情',()=>openDetail(discoverySource,current(),'hero-info'),'hero-info');
+    const actions=el('div','actions');actions.append(watch,info);
+    items.forEach(()=>dots.append(el('i')));
+    copy.append(el('p','eyebrow','今日热门'),title,meta,actions,dots);
+    hero.replaceChildren(copy,art);
+    function fill() {
+      const m=current(), index=heroIndex%items.length;
+      title.textContent=m.title;metaLine(meta,m,[m.year,m.area,m.kind]);
+      [...dots.children].forEach((dot,i)=>dot.classList.toggle('on',i===index));
+      Posters.release(art);
+      art.replaceChildren(artwork(m,true,image=>{
+        heroImage={image,key:'hero-'+m.id};
+        if(tab==='home' && !detailView && main.scrollTop<40)tint(image,heroImage.key);
+      }));
+    }
+    fill();
+    if(items.length<2)return;
+    const timer=setInterval(()=>{
+      if(document.hidden || player.isOpen() || detailView || tab!=='home' || main.scrollTop>40 || hero.contains(document.activeElement) || !picker.hidden)return;
+      hero.classList.add('swap');
+      setTimeout(()=>{heroIndex=(heroIndex+1)%items.length;if(hero.isConnected)fill();hero.classList.remove('swap');},360);
+    },11000);
+    cleanups.push(()=>clearInterval(timer));
+  }
+  function drawHome(options,token) {
+    const hero=el('section','hero');hero.dataset.reveal='top';main.append(hero);
+    const prior=document.activeElement;
+    let restored=false, heroReady=false;
+    function settle() {
+      if(restored)return;
+      const goal=focusKey(options.key);
+      if(goal) {
+        restored=true;
+        if(canRestore(prior)) {if(options.scroll)main.scrollTop=options.scroll;focus(goal,true);}
+      }
+    }
+    const resume=historyItems().filter(unfinished).slice(0,12);
+    if(resume.length) {
+      const {block,row}=shelfBlock('继续观看');
+      for(const r of resume) {
+        const left=r.duration ? Math.max(1,Math.round((r.duration-r.position)/60)) : 0;
+        row.append(card(r.movie,r.source,{prefix:'resume',autoplay:true,progress:r.duration ? r.position/r.duration : .04,
+          sub:[r.episode && r.episode!=='正片' ? r.episode : '',left ? '剩余 '+left+' 分钟' : '看到 '+stamp(r.position)].filter(Boolean).join(' · ')}));
+      }
+      main.append(block);
+    }
+    const slots=shelves.map(def=>{
+      const {block,row,heading}=shelfBlock(def.title);
+      for(let i=0;i<8;i++) {const ghost=el('div','card ghost');ghost.append(el('span','art'));row.append(ghost);}
+      main.append(block);
+      return {def,block,row,heading};
+    });
+    const favorites=savedFavorites().slice(0,20);
+    if(favorites.length) {
+      const {block,row}=shelfBlock('我的收藏');
+      favorites.forEach(r=>row.append(card(r.movie,r.source,{prefix:'fav'})));
+      main.append(block);
+    }
+    function feature(data) {
+      const featured=heroReady || !data ? [] : data.items.filter(m=>m.rating).slice(0,5);
+      if(featured.length) {heroReady=true;mountHero(hero,featured);}
+    }
+    function fill(slot,data) {
+      if(!data || !data.items.length) {slot.block.remove();return;}
+      slot.row.replaceChildren();
+      if(data.asOf && slot.def.ranked)slot.heading.append(el('small','',data.asOf+' 更新'));
+      data.items.slice(0,20).forEach((m,i)=>slot.row.append(card(m,discoverySource,{prefix:slot.def.key,ranked:slot.def.ranked,rank:i+1})));
+      const all=button('',()=>{
+        chosen[slot.def.tab]=slot.def.view;
+        const group=groups[slot.def.tab].find(v=>v.id===slot.def.view);
+        if(Object.keys(slot.def.values).length)choose(group,slot.def.values);
+        switchTab(slot.def.tab,'first');
+      },'all-'+slot.def.key,'card more');
+      const face=el('span','art');face.append(el('span','','查看全部'));all.append(face);
+      slot.row.append(all);
+      if(slot.def.key===shelves[0].key)feature(data);
+      settle();
+      if(options.boot && !restored && heroReady && canRestore(prior)) {restored=true;focus(focusKey('hero-play'),true);}
+    }
+    const fresh=key=>{const hit=shelfCache.get(key);return hit && Date.now()-hit.at<20*60000 ? hit : null;};
+    const waiting=[];
+    for(const slot of slots) {
+      const hit=fresh(slot.def.key);
+      if(hit)fill(slot,hit); else waiting.push(slot);
+    }
+    settle();
+    if(options.scroll && !restored)main.scrollTop=options.scroll;
+    let failures=0;
+    Library.pool(waiting,3,async slot=>{
+      let data=null;
+      try {
+        const reply=await api('discover',{section:slot.def.section,values:slot.def.values,page:1});
+        data={items:reply.items || [],asOf:reply.asOf || '',at:Date.now()};
+        shelfCache.set(slot.def.key,data);
+      } catch (_) {failures++;}
+      if(token!==version)return;
+      fill(slot,data);
+    }).then(()=>{
+      if(token!==version)return;
+      // Without today's film list, the first shelf that did arrive takes the stage.
+      for(const slot of slots)feature(shelfCache.get(slot.def.key));
+      if(!heroReady)hero.remove();
+      else if(options.boot && !restored && canRestore(prior)) {restored=true;focus(focusKey('hero-play'),true);}
+      if(failures===slots.length && !resume.length && !favorites.length) {
+        main.append(notice('暂时无法读取今日片单。',()=>draw()));
+        if(canRestore(prior))focus(focusKey('retry'));
+      }
+    });
+  }
+
+  // ---------- Film, series and variety ----------
+  function drawBrowse(options,token) {
+    const group=groups[tab], view=group.find(v=>v.id===chosen[tab]) || group[0];
+    const bar=el('div','toolbar');bar.dataset.reveal='top';
+    const tabs=el('div','segmented');tabs.setAttribute('data-enter','');
+    for(const item of group) {
+      const b=button(item.name,()=>{chosen[tab]=item.id;draw({key:'view-'+item.id});},'view-'+item.id);
+      b.setAttribute('aria-pressed',String(item.id===view.id));tabs.append(b);
+    }
+    const note=el('span','note');
+    bar.append(tabs,note);main.append(bar);
+    const facets=facetBar(view,key=>draw({key}));
+    if(facets)main.append(facets);
+    const early=focusKey(options.key);
+    if(early)focus(early,true);
+    const values=valuesOf(view), ranked=view.section.startsWith('rank_list');
+    drawFeed({key:JSON.stringify([view.id,values]),id:m=>m.id,
+      load:page=>api('discover',{section:view.section,values,page}),
+      render:m=>card(m,discoverySource,{ranked}),
+      onPaint:feed=>{note.textContent=feed.asOf ? '片单更新于 '+feed.asOf : '';},
+      empty:'没有符合这些条件的节目。'},options,token);
+  }
+
+  // ---------- The combined library and search ----------
+  function drawCatalogue(options,token) {
     const isSearch=tab==='search', mode=tab, region=isSearch ? search : library;
-    const filters=isSearch ? {} : activeFields(window.DanboLibrary.section);
+    const filters=isSearch ? {} : valuesOf(libraryView);
     const term=isSearch ? search.query : '', key=JSON.stringify([term,filters]);
-    if (!catalogs[mode] || catalogs[mode].key!==key) {
+    if(!catalogs[mode] || catalogs[mode].key!==key) {
       catalogs[mode]?.session.stop();
       const preferred=[site,...registry.sites.filter(s=>s.id.startsWith('git_')).map(s=>s.id)];
       const ordered=[...new Set([...preferred,...registry.sites.map(s=>s.id)])].map(id=>registry.sites.find(s=>s.id===id));
-      catalogs[mode]={key,session:window.DanboLibrary.library(ordered,term,filters,api)};
+      catalogs[mode]={key,session:Library.library(ordered,term,filters,api)};
+      region.page=1;
     }
-    const session=catalogs[mode].session,anchor=activeTab(),priorFocus=document.activeElement;
-    const summary=el('p','source-summary');
-    for(const origin of registry.sites)summary.append(el('span','',origin.name+(isSearch && origin.searchable===false ? '（仅浏览）' : '')));
-    body.append(summary);
-    const values=Object.values(filters).filter(Boolean);
-    if(values.length) $('list-date').textContent=values.join(' · ');
-    const status=el('div','source-status'), grid=el('div','grid'), controls=el('div','pages');
-    status.setAttribute('role','status');
-    const prev=button('上一页',()=>turn(-1),'prev'),pageName=el('span'),next=button('下一页',()=>turn(1),'next');
-    const scan=button('继续检索',()=>session.fill(region.page,true),'continue');
-    const retry=button('重试未响应的片源',()=>{session.retry();session.fill(region.page,true);},'retry');
-    controls.append(prev,pageName,next,scan,retry);body.append(grid,status,controls);
-    let shown=0,restored=false;const frames=[];
-    function turn(change) {region.page+=change;draw({key:'first'});}
+    const session=catalogs[mode].session, prior=document.activeElement;
+    const grid=el('div','grid'), tail=el('div','tail');
+    main.append(grid,tail);
+    let shown=0, restored=false;
+    const frames=[];
     function paint() {
-      if(token!==version) return;
-      const current=session.state(region.page);
-      if(!current.busy && !current.more && !current.failed.length && region.page>current.lastPage) {
-        region.page=current.lastPage;draw({key:'last'});return;
+      if(token!==version)return;
+      const current=session.state(region.page), list=session.upTo(region.page), before=document.activeElement;
+      for(const o of session.origins)if(o.total!==null)sourceTotals.set(o.site.id,o.total);
+      for(;shown<list.length;shown++) {
+        const item=list[shown], tile=card(item,item.source,{prefix:mode});
+        grid.append(tile);frames.push(tile.firstElementChild);
       }
-      const activeBefore=document.activeElement;
-      const waiting=session.origins.filter(o=>!o.done && !o.error && o.cursor===null).length;
-      const failed=current.failed.length;
-      for(const o of session.origins) if(o.total!==null)sourceTotals.set(o.site.id,o.total);
-      status.textContent=current.busy ? (waiting ? '正在汇集片源，尚有 '+waiting+' 个待响应…' : '正在读取更多节目…') :
-        [current.items.length ? '' : current.more ? '这批节目没有符合条件的条目，可继续检索。' :
-            (failed ? '已响应的片源中没有找到节目。' : '没有找到符合条件的节目。'),
-          failed ? failed+' 个片源暂未响应' : ''].filter(Boolean).join('　');
-      status.hidden=!status.textContent;
-      for(;shown<current.items.length;shown++) {
-        const item=current.items[shown],tile=card(item,item.source);grid.append(tile);frames.push(tile.firstElementChild);
+      // A later source may bring a better poster for a title that is already on screen.
+      for(const frame of frames)Posters.refresh(frame);
+      const waiting=session.origins.filter(o=>!o.done && !o.error && o.cursor===null).length, failed=current.failed.length;
+      const short=list.length<region.page*Library.pageSize;
+      tail.replaceChildren();
+      if(current.busy)tail.append(el('i','spinner'),el('span','',waiting ? '正在汇集片源，还有 '+waiting+' 个待响应…' : '正在读取更多节目…'));
+      else {
+        const message=!list.length ? (current.more ? '这批节目里没有符合条件的条目' : failed ? '已响应的片源中没有找到节目' : '没有找到符合条件的节目') :
+          !current.more && !failed && list.length>18 ? '已经到底了' : '';
+        if(message)tail.append(el('span','',message));
+        if(current.more && short)tail.append(button('继续检索',()=>session.fill(region.page,true),'continue'));
+        if(failed)tail.append(el('span','',failed+' 个片源暂未响应'),button('重试',()=>{session.retry();session.fill(region.page,true);},'retry'));
       }
-      for(const frame of frames)window.DanboPosterLoader.refresh(frame);
-      prev.disabled=region.page===1;
-      const full=current.items.length===window.DanboLibrary.pageSize;
-      next.disabled=!current.next && (!current.more || current.busy || !full);
-      prev.hidden=next.hidden=region.page===1 && !current.next && !current.more;
-      pageName.textContent='第 '+region.page+' 页';
-      scan.hidden=current.busy || !current.more || full;
-      retry.hidden=!failed || current.busy;
-      if([scan,retry,next,prev].includes(activeBefore) && (activeBefore.disabled || activeBefore.hidden) && canRestore(activeBefore))
-        focus(grid.lastElementChild || [retry,scan,prev,next].find(b=>!b.hidden && !b.disabled) || anchor);
+      if(before && before!==document.body && !before.isConnected && canRestore(before))focus(focusKey(before.dataset.key) || grid.lastElementChild,true);
       if(!restored) {
-        const first=grid.querySelector('button');
-        let goal=focusKey(options.key) || (options.key==='first'?first:options.key==='last'?grid.lastElementChild:null);
-        if(!goal && !options.key)goal=anchor;
-        if(!goal && !current.busy && !current.more)goal=[retry,prev,next].find(b=>!b.hidden && !b.disabled) || anchor;
+        const goal=focusKey(options.key) || (options.key==='first' ? grid.querySelector('button') : null);
         if(goal) {
           restored=true;
-          if(canRestore(priorFocus)) {if(options.scroll)main.scrollTop=options.scroll;focus(goal);}
-        }
+          if(canRestore(prior)) {if(options.scroll)main.scrollTop=options.scroll;focus(goal,true);}
+        } else if(!current.busy && !current.more)restored=true;
       }
     }
+    nearEnd=()=>{
+      const current=session.state(region.page);
+      if(current.busy)return;
+      if(current.next || current.more && session.upTo(region.page).length>=region.page*Library.pageSize) {
+        region.page++;session.fill(region.page).catch(()=>{});paint();
+      }
+    };
     unwatch=session.watch(paint);paint();session.fill(region.page).catch(()=>{});
   }
-  async function draw(options = {}) {
-    if (unwatch) {unwatch();unwatch=null;}
-    if (detailView) { await drawDetail(); return; }
-    const token = ++version; updateHeader(); clearMain();
-    if (tab==='discover') {await drawDiscovery(options,token);return;}
-    const head = tab==='library' ? null : heading(tabs[tab]);
-    let field = null;
-    if (tab === 'search') field=searchBar();
-    const body=el('div'); main.append(body);
-    if (tab === 'search' && !search.query) { focus(field); return; }
-    if (tab==='library' || tab==='search') {drawLibrary(options,token,body);return;}
-    if (tab==='history' || tab==='favorites') {
-      const items=tab==='history' ? historyItems() : savedFavorites();
-      if (items.length) {
-        const grid=el('div','grid');
-        items.forEach(r=>grid.append(card(r.movie,r.source,[label(registry.sites,r.source),r.episode].filter(Boolean).join(' · '))));
-        body.append(grid);
-      } else notice(body,tab==='history'?'还没有观看记录。':'还没有收藏。进入节目详情，按「收藏」即可保存。');
-      if (options.scroll) main.scrollTop=options.scroll;
-      focus(focusKey(options.key) || main.querySelector('.card') || activeTab()); return;
-    }
-    notice(body,'正在读取频道表…');
-    const oldFocus=document.activeElement;
-    try {
-      const data=await api('livePage',{source:liveSite,group:live.group,page:live.page});
-      if(token!==version)return;
-      body.replaceChildren();live.page=data.page;live.group=data.group;
-      const filters=el('div','filters'), groups=data.groups.map(v=>({id:v,name:v}));
-      const filter=button(data.group+' ▾',()=>showPicker('频道分组',groups,live.group,filter,v=>{
-        live.group=v;live.page=1;draw();
-      }),'filter');
-      filters.append(filter);head.append(filters);
-      const grid=el('div','channel-list');
-      data.items.forEach((m,i)=>{
-        const key='channel-'+i;
-        grid.append(button(m.name,()=>player.open({title:m.name,source:label(registry.live,liveSite)+' · '+live.group,
-          urls:m.urls,live:true,onClose:()=>focus(focusKey(key))}),key));
-      });
-      body.append(grid);
-      pagination(body,data,page=>{live.page=page;draw({key:'first'});});
-      if (options.scroll) main.scrollTop=options.scroll;
-      const content=main.querySelector('.card,.channel-list button');
-      const picked=focusKey(options.key) || content || field || activeTab();
-      if(canRestore(oldFocus))focus(picked);
-    } catch (error) {
-      if (token!==version) return;
-      body.replaceChildren(); notice(body,error.message,()=>draw()); if(canRestore(oldFocus))focus(focusKey('retry'));
-    }
+  function drawLibraryPage(options,token) {
+    const facets=facetBar(libraryView,key=>draw({key}));
+    const origins=button(registry.sites.length+' 个片源',()=>showSources(origins),'origins','chip trailing');
+    facets.append(origins);facets.classList.add('leading');
+    main.append(facets);
+    const early=focusKey(options.key);
+    if(early)focus(early,true);
+    drawCatalogue(options,token);
   }
-  function openDetail(source, movie, key) {
-    catalogScroll=main.scrollTop; returnFocus=key;
-    if(unwatch){unwatch();unwatch=null;}
-    const view={source,movie,data:null,choices:new Map(),checked:new Set(),failed:new Set(),blocked:new Set(),detailErrors:new Map(),serial:0,trackIndex:0,episodePage:0,manual:'',starting:null};
+  function drawSearch(options,token) {
+    const form=el('form','query-form'), field=el('input');form.dataset.reveal='top';
+    field.type='search';field.maxLength=80;field.placeholder='搜索电影、剧集、综艺';field.setAttribute('aria-label','片名');
+    field.id='query';field.dataset.key='query';field.value=search.draft;
+    field.oninput=()=>{search.draft=field.value;};
+    const submit=button('搜索',null,'submit','primary');submit.type='submit';
+    function run(text) {
+      search.draft=text;search.query=text.trim();
+      if(search.query) {
+        const recent=[search.query,...readSaved('searches',[]).filter(v=>v!==search.query)].slice(0,10);
+        store('searches',recent);
+      }
+      field.blur();draw({key:'first'});
+    }
+    form.onsubmit=e=>{e.preventDefault();run(field.value);};
+    form.append(field,submit);main.append(form);
+    if(search.query) {drawCatalogue(options,token);return;}
+    const saved=readSaved('searches',[]), recent=Array.isArray(saved) ? saved.filter(v=>typeof v==='string').slice(0,10) : [];
+    const popular=[...new Set(['hot_gaia','tv_hot','show_hot'].flatMap(k=>(shelfCache.get(k)?.items || []).slice(0,6).map(m=>m.title)))];
+    function suggest(heading,words,extra) {
+      if(!words.length)return;
+      const block=el('section','suggest'), wrap=el('div','wrap');
+      words.forEach((word,i)=>wrap.append(button(word,()=>run(word),heading+'-'+i,'chip')));
+      if(extra)wrap.append(extra);
+      block.append(el('h2','',heading),wrap);main.append(block);
+    }
+    suggest('最近搜索',recent,recent.length ? button('清除记录',()=>{store('searches',[]);draw();},'clear-searches','chip') : null);
+    suggest('大家在看',popular);
+    if(options.key!=='stay')focus(field);
+  }
+
+  // ---------- History and favourites ----------
+  function drawMine(options) {
+    const bar=el('div','toolbar');bar.dataset.reveal='top';
+    const tabs=el('div','segmented');tabs.setAttribute('data-enter','');
+    for(const item of [{id:'history',name:'观看历史'},{id:'favorites',name:'我的收藏'}]) {
+      const b=button(item.name,()=>{chosen.mine=item.id;draw({key:'view-'+item.id});},'view-'+item.id);
+      b.setAttribute('aria-pressed',String(item.id===chosen.mine));tabs.append(b);
+    }
+    bar.append(tabs);main.append(bar);
+    const history=chosen.mine==='history', items=history ? historyItems() : savedFavorites();
+    if(items.length) {
+      const note=el('span','note');
+      const clear=button(history?'清空历史':'清空收藏',()=>confirmSheet(history?'清空全部观看历史？':'清空全部收藏？','清空',clear,()=>{
+        store(history?'history':'favorites',[]);draw({key:'view-'+chosen.mine});
+      }),'clear','chip');
+      note.append(clear);bar.append(note);
+      const grid=el('div','grid');
+      for(const r of items) {
+        const origin=label(registry.sites,r.source);
+        if(!history) {grid.append(card(r.movie,r.source,{prefix:'fav'}));continue;}
+        const state=r.ended ? '已看完' : r.position>5 ? '看到 '+stamp(r.position) : '';
+        grid.append(card(r.movie,r.source,{prefix:'history',progress:r.ended ? 1 : r.duration ? r.position/r.duration : 0,
+          sub:[r.episode && r.episode!=='正片' ? r.episode : '',state,origin].filter(Boolean).join(' · ')}));
+      }
+      main.append(grid);
+    } else main.append(notice(history ? '还没有观看记录。' : '还没有收藏。打开任意节目，选择「收藏」即可保存在这里。'));
+    if(options.scroll)main.scrollTop=options.scroll;
+    const goal=focusKey(options.key) || (options.key==='first' ? main.querySelector('.card') : null);
+    if(goal)focus(goal,true);
+  }
+
+  // ---------- Live television ----------
+  function openChannel(list,index) {
+    const channel=list[index];
+    player.open({title:channel.name,source:[label(registry.live,liveSite),live.group].filter(Boolean).join(' · '),urls:channel.urls,live:true,
+      onStep:step=>openChannel(list,(index+step+list.length)%list.length),
+      onClose:()=>focus(focusKey('channel-'+index))});
+  }
+  function drawLive(options,token) {
+    const bar=el('div','toolbar');bar.dataset.reveal='top';
+    if(registry.live.length>1) {
+      const tabs=el('div','segmented');tabs.setAttribute('data-enter','');
+      for(const item of registry.live) {
+        const b=button(item.name,()=>{liveSite=item.id;live.group='';store('live',item.id);draw({key:'view-'+item.id});},'view-'+item.id);
+        b.setAttribute('aria-pressed',String(item.id===liveSite));tabs.append(b);
+      }
+      bar.append(tabs);
+    } else bar.append(el('h1','','直播'));
+    main.append(bar);
+    const chips=el('div','facets h-scroll');chips.dataset.reveal='top';chips.setAttribute('data-enter','');
+    main.append(chips);
+    const early=focusKey(options.key);
+    if(early)focus(early,true);
+    function groupChips(data) {
+      if(chips.childElementCount)return;
+      for(const name of data.groups) {
+        const key='group-'+name;
+        const b=button(name,()=>{live.group=name;draw({key});},key,'chip');
+        b.setAttribute('aria-pressed',String(name===data.group));chips.append(b);
+      }
+      const goal=focusKey(options.key);
+      if(goal && canRestore(early))focus(goal,true);
+    }
+    const key=group=>JSON.stringify(['live',liveSite,group]);
+    const known=feeds.get(key(live.group));
+    if(known && known.groups)groupChips(known);
+    drawFeed({key:key(live.group),id:m=>m.name,gridClass:'channel-grid',
+      load:page=>api('livePage',{source:liveSite,group:live.group,page}),
+      onData:(data,feed)=>{
+        feed.groups=data.groups;feed.group=data.group;
+        if(!live.group) {live.group=data.group;feeds.set(key(data.group),feed);}
+        groupChips(data);
+      },
+      render:(m,i,feed)=>{
+        const tile=button('',()=>openChannel(feed.items,i),'channel-'+i,'channel');
+        tile.append(el('b','',String(i+1)),el('span','',m.name));
+        return tile;
+      },
+      empty:'这份频道表暂时没有可用的频道。'},options,token);
+  }
+
+  function draw(options={}) {
+    if(unwatch) {unwatch();unwatch=null;}
+    if(detailView) {drawDetail();return;}
+    const token=++version;
+    clearMain();updateHeader();
+    if(tab!=='home')untint();
+    if(tab==='home')drawHome(options,token);
+    else if(groups[tab])drawBrowse(options,token);
+    else if(tab==='library')drawLibraryPage(options,token);
+    else if(tab==='search')drawSearch(options,token);
+    else if(tab==='mine')drawMine(options);
+    else drawLive(options,token);
+  }
+
+  // ---------- A title's page ----------
+  function openDetail(source, movie, key, autoplay) {
+    catalogScroll=main.scrollTop;returnFocus=key;
+    if(unwatch) {unwatch();unwatch=null;}
+    const view={source,movie,autoplay:!!autoplay,data:null,choices:new Map(),checked:new Set(),failed:new Set(),blocked:new Set(),detailErrors:new Map(),
+      serial:0,trackIndex:0,episodePage:0,manual:'',starting:null};
     detailView=view;
     view.quality=window.DanboSourceChoice(api,()=>detailView===view,()=>view.checked.size===registry.sites.length,()=>refreshQuality(view));
     drawDetail();
@@ -435,6 +916,19 @@
     if(edition)return lines.filter(l=>l.key===savedKey && l.edition===edition);
     return lines.filter(l=>!l.edition || l.key===savedKey);
   }
+  function activeLine(view) {
+    return view.data ? view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex) : null;
+  }
+  function paintMeta(view) {
+    const m=view.movie, d=view.data || {};
+    const parts=[d.year || m.year,d.area || m.area,d.kind || m.kind].filter(Boolean);
+    const line=activeLine(view);
+    const badges=line && !line.failed && !line.unsupported ? qualityBadges(line.quality) : [];
+    const signature=JSON.stringify([parts,badges]);
+    if(view.metaSignature===signature)return;
+    view.metaSignature=signature;
+    metaLine(view.meta,m,parts,badges);
+  }
   function refreshQuality(view) {
     if(detailView!==view || !view.status)return;
     fillProviders(view);
@@ -452,41 +946,48 @@
   }
   function fillProviders(view) {
     if(detailView!==view || !view.list?.isConnected)return;
-    const counts=new Map(),numbers=new Map(),qualities=new Map();
+    const counts=new Map(), numbers=new Map(), qualities=new Map();
     for(const line of view.quality.ranked(view.active))if(!qualities.has(line.key))qualities.set(line.key,line);
-    for(const c of view.choices.values()) counts.set(c.source,(counts.get(c.source)||0)+1);
+    for(const c of view.choices.values())counts.set(c.source,(counts.get(c.source) || 0)+1);
+    const settled=view.quality.complete();
     for(const [key,choice] of view.choices) {
       let b=view.nodes.get(key);
       if(!b) {
-        b=button('',()=>{view.manual='source';view.starting=null;view.playError='';selectEdition(view,key,true);},'provider-'+key);
+        b=button('',()=>{view.manual='source';view.starting=null;view.playError='';selectEdition(view,key,true);},'provider-'+key,'provider');
         view.nodes.set(key,b);view.list.append(b);
       }
-      const number=(numbers.get(choice.source)||0)+1;numbers.set(choice.source,number);
-      const edition=counts.get(choice.source)>1 ? ' · 版本 '+number : '';
+      const number=(numbers.get(choice.source) || 0)+1;numbers.set(choice.source,number);
+      const head=label(registry.sites,choice.source)+(counts.get(choice.source)>1 ? ' · 版本 '+number : '');
       const q=qualities.get(key);
-      const spec=q && !q.failed && !q.unsupported && q.quality ? ' · '+q.quality.split(' · ')[0] : '';
-      b.textContent=label(registry.sites,choice.source)+edition+spec+(view.detailErrors.has(key)?' · 重试':'');
+      const tail=view.detailErrors.has(key) ? '未能读取，可重试' : q && q.unsupported ? '超出电视规格' : q && q.failed ? '线路暂无响应' :
+        q && q.quality ? qualityBadges(q.quality).slice(0,3).join(' · ') || q.quality.split(' · ')[0] : settled ? '规格未确认' : '正在比较…';
+      if(b.dataset.text!==head+'|'+tail) {
+        b.dataset.text=head+'|'+tail;b.replaceChildren(el('strong','',head),el('small','',tail));
+      }
       if(choice.title)b.title=choice.title;
       b.setAttribute('aria-pressed',String(key===view.active));
     }
-    for(const [key,b] of view.nodes) if(!view.choices.has(key)) {b.remove();view.nodes.delete(key);}
-    const left=registry.sites.length-view.checked.size,failed=view.failed.size;
-    const browseOnly=registry.sites.filter(s=>s.searchable===false && !counts.has(s.id)).map(s=>s.name);
-    const active=view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex);
-    const mode=view.starting?'正在选择播放线路':view.manual?'手动选择':!view.choices.size?'':!view.quality.complete()?'正在比较画质':
-      active?.quality && !active.failed && !active.unsupported ? '画质优先'+(active.adaptive?' · 自适应上限':'')+' · '+active.quality+(active.marked?'（片源标注）':''):'画质优先 · 规格未确认';
-    view.status.textContent=[view.playError || mode,view.choices.size ? '已找到 '+counts.size+' 个片源' : left ? '正在匹配片源' : '暂未找到匹配线路',
-      left ? '还有 '+left+' 个待查询' : '',failed ? failed+' 个暂未响应' : '',browseOnly.length ? browseOnly.join('、')+'仅支持浏览' : ''].filter(Boolean).join(' · ');
+    for(const [key,b] of view.nodes)if(!view.choices.has(key)) {b.remove();view.nodes.delete(key);}
+    const autoText=view.manual ? '恢复画质优先' : '画质优先 · 已开启';
+    if(view.auto.lastChild.textContent!==autoText)view.auto.lastChild.textContent=autoText;
+    view.auto.classList.toggle('on',!view.manual);
+    const left=registry.sites.length-view.checked.size, failed=view.failed.size;
+    const active=activeLine(view), origin=view.playSource ? label(registry.sites,view.playSource) : '';
+    const mode=view.starting ? '正在选择播放线路…' : view.manual ? '已手动选择'+(origin ? ' '+origin : '') : !view.choices.size ? '' : !settled ? '正在比较各片源的画质…' :
+      active?.quality && !active.failed && !active.unsupported ? '已按画质优先选用 '+origin+(active.adaptive ? ' · 自适应' : '')+(active.marked ? ' · 画质为片源标注' : '') : '已选用 '+origin+' · 规格未确认';
+    view.status.textContent=[view.playError || mode,view.choices.size ? '找到 '+counts.size+' 个片源' : left ? '正在匹配片源…' : '暂未找到可播放的片源',
+      left && view.choices.size ? '还有 '+left+' 个待查询' : '',failed ? failed+' 个暂未响应' : ''].filter(Boolean).join(' · ');
     view.retry.hidden=!failed || left>0;
-    view.auto.hidden=!view.manual;
+    view.providers.hidden=!view.choices.size && !failed;
+    paintMeta(view);
   }
   async function selectEdition(view,key,manual=false) {
     if(detailView!==view || !view.choices.has(key))return;
     if(key===view.active && view.data){refreshQuality(view);return;}
-    const oldFocus=document.activeElement,keepPlay=view.playAction.contains(oldFocus);
-    const sequence=++view.serial,choice=view.choices.get(key);
+    const oldFocus=document.activeElement, keepPlay=view.playAction.contains(oldFocus);
+    const sequence=++view.serial, choice=view.choices.get(key);
     view.active=key;view.detailErrors.delete(key);view.data=null;view.loading=true;view.trackIndex=0;view.episodePage=0;view.playAction.replaceChildren();
-    view.playback.hidden=false;view.playback.replaceChildren(el('p','source-status','正在读取'+label(registry.sites,choice.source)+'的线路…'));fillProviders(view);
+    view.playback.hidden=false;view.playback.replaceChildren(el('p','source-status','正在读取 '+label(registry.sites,choice.source)+' 的线路…'));fillProviders(view);
     try {
       const data=await api('detail',{source:choice.source,id:choice.id});
       if(detailView!==view || view.serial!==sequence)return;
@@ -504,26 +1005,31 @@
       view.episodePage=Math.floor(Math.max(0,savedEpisode)/episodesPerPage);
       renderPlayback(view);
       fillProviders(view);
-      if(!manual && (canRestore(view.back) || keepPlay && canRestore(oldFocus))) focus(focusKey('play'));
+      if(!manual && (canRestore(view.back) || keepPlay && canRestore(oldFocus)))focus(focusKey('play'),true);
+      if(view.autoplay) {
+        view.autoplay=false;
+        const start=focusKey('play');
+        if(start)start.click();
+      }
       refreshQuality(view);
     } catch(e) {
       if(detailView!==view || view.serial!==sequence)return;
       view.loading=false;view.active='';
       if(view.blocked.has(key)){view.choices.delete(key);view.quality.remove(key);}else view.detailErrors.set(key,e.message);
-      view.playback.replaceChildren(el('p','notice',label(registry.sites,choice.source)+' · '+e.message));
+      view.playback.replaceChildren(el('p','source-status',label(registry.sites,choice.source)+' · '+e.message));
       const other=[...view.choices.keys()].find(k=>!view.detailErrors.has(k));
       fillProviders(view);if(other && !manual)selectEdition(view,other);
     }
   }
   async function findEditions(view,sites) {
-    const m=view.movie,isDiscovery=view.source===discoverySource;
-    await window.DanboLibrary.pool(sites,6,async origin=>{
+    const m=view.movie, isDiscovery=view.source===discoverySource;
+    await Library.pool(sites,6,async origin=>{
       if(detailView!==view)return;
       try {
         const result=await api('editions',{source:origin.id,subject:isDiscovery?m.id:m.subject || '',title:m.title,year:m.year,
           family:isDiscovery ? '' : m.family || ''});
         if(detailView!==view)return;
-        for(const row of result.items) if(row.match && row.playable) addEdition(view,origin.id,row.id,row.title);
+        for(const row of result.items)if(row.match && row.playable)addEdition(view,origin.id,row.id,row.title);
         view.failed.delete(origin.id);
       } catch(_){if(detailView===view)view.failed.add(origin.id);}
       if(detailView!==view)return;
@@ -532,53 +1038,79 @@
     });
   }
   function drawDetail() {
-    const view=detailView,m=view.movie,isDiscovery=view.source===discoverySource;
-    ++version;updateHeader();clearMain();
-    const block=el('div','detail'),info=el('div');block.append(artwork(m,isDiscovery),info);main.append(block);
-    view.meta=el('p','meta',[m.rating ? m.rating+' 分' : '',m.year,m.area,m.kind].filter(Boolean).join(' · '));
-    view.credits=el('dl','credits');view.synopsis=el('p','synopsis');
-    view.synopsisToggle=button('展开简介',()=>{
-      const expanded=view.synopsis.classList.toggle('expanded');
-      view.synopsisToggle.textContent=expanded?'收起简介':'展开简介';view.synopsisToggle.setAttribute('aria-expanded',String(expanded));
-    },'synopsis','synopsis-toggle');view.synopsisToggle.hidden=true;
-    info.append(el('h1','',m.title),view.meta,view.credits,view.synopsis,view.synopsisToggle);
-    const actions=el('div','actions');view.playAction=el('span');
-    view.back=button('返回',exitDetail,'detail-back');
-    actions.append(view.playAction,favoriteButton(view.source,m),view.back);info.append(actions);
-    const panel=el('section','provider-panel');view.list=el('div','provider-list');view.nodes=new Map();
+    const view=detailView, m=view.movie, isDiscovery=view.source===discoverySource;
+    ++version;clearMain();updateHeader();
+    const page=el('div','detail');main.append(page);
+    view.back=action('back','返回',exitDetail,'detail-back','back-link');
+    const hero=el('div','detail-hero');hero.dataset.reveal='top';
+    const copy=el('div','detail-copy'), art=el('div','detail-art');
+    art.append(artwork(m,isDiscovery,image=>{if(detailView===view)tint(image,'detail-'+m.id);}));
+    view.eyebrow=el('p','eyebrow',m.family || (isDiscovery ? '' : m.kind) || '');
+    view.meta=el('p','meta');view.metaSignature='';
+    view.synopsis=el('p','synopsis');view.credits=el('dl','credits');view.credits.hidden=true;
+    view.synopsisToggle=action('info','简介',()=>showReading(view),'synopsis');view.synopsisToggle.hidden=true;
+    const actions=el('div','actions');view.playAction=el('span');view.playAction.style.display='contents';
+    actions.append(view.playAction,favoriteButton(view.source,m),view.synopsisToggle);
     view.status=el('p','source-status');view.status.setAttribute('role','status');
+    copy.append(view.eyebrow,el('h1','',m.title),view.meta,view.synopsis,view.credits,actions,view.status);
+    hero.append(copy,art);page.append(view.back,hero);
+    view.playback=el('section','section playback-section');view.playback.dataset.reveal='';view.playback.hidden=true;
+    view.providers=el('section','section');view.providers.dataset.reveal='';view.providers.hidden=true;
+    view.list=el('div','strip h-scroll');view.list.setAttribute('data-enter','');view.nodes=new Map();
+    view.auto=button('',()=>{view.manual='';view.playError='';view.starting=null;refreshQuality(view);},'auto-quality','provider');
+    view.auto.append(el('strong','','自动'),el('small','','画质优先'));
+    view.list.append(view.auto);
     view.retry=button('重试未响应的片源',()=>{
       const failed=registry.sites.filter(s=>view.failed.has(s.id));
       failed.forEach(s=>view.checked.delete(s.id));fillProviders(view);findEditions(view,failed);
-    },'retry-providers');view.retry.hidden=true;
-    view.auto=button('恢复画质优先',()=>{view.manual='';view.playError='';view.starting=null;focus(view.back);refreshQuality(view);},'auto-quality');view.auto.hidden=true;
-    panel.append(el('h2','','播放片源'),view.status,view.list,view.retry,view.auto);info.append(panel);
-    view.playback=el('section','playback-section');main.append(view.playback);
-    const resume=historyItems().find(r=>!r.ended && r.position>5 && (!r.duration || r.position+10<r.duration) && registry.sites.some(s=>s.id===r.source) && sameSaved(view.source,m,r));
+      focus(view.auto);
+    },'retry-providers','chip');view.retry.hidden=true;
+    view.providers.append(el('h2','','片源'),view.list,view.retry);
+    page.append(view.playback,view.providers);
+    paintMeta(view);
+    const resume=historyItems().find(r=>unfinished(r) && registry.sites.some(s=>s.id===r.source) && sameSaved(view.source,m,r));
     view.resume=resume;
     if(resume)addEdition(view,resume.source,resume.movie.id,m.title);
     if(!isDiscovery) {
       const refs=m.refs || [{source:view.source,id:m.id}];
-      for(const r of refs) if(r.playable!==false) addEdition(view,r.source,r.id,m.title);
+      for(const r of refs)if(r.playable!==false)addEdition(view,r.source,r.id,m.title);
     }
-    fillProviders(view);focus(view.back);
+    fillProviders(view);focus(view.back,true);
     if(view.choices.size)selectEdition(view,view.choices.keys().next().value);
     const preferred=new Set([view.source,site,...registry.sites.filter(s=>s.id.startsWith('git_')).map(s=>s.id)]);
-    for(const origin of registry.sites) if(origin.searchable===false)view.checked.add(origin.id);
+    for(const origin of registry.sites)if(origin.searchable===false)view.checked.add(origin.id);
     fillProviders(view);
     const order=registry.sites.filter(s=>s.searchable!==false).sort((a,b)=>Number(preferred.has(b.id))-Number(preferred.has(a.id)));
     findEditions(view,order);
   }
-  async function startPlayback(view,group,ep,start,key) {
-    if(detailView!==view || view.starting || !view.data)return;
-    const movie=view.data,source=view.playSource,sourceKey=view.active,track=movie.tracks[group],entry=track.episodes[ep];
+  // The episode that follows, whichever way round the source lists its episodes.
+  function following(entries,index) {
+    const number=e=>{const digits=e && String(e.label).match(/\d+/g);return digits ? Number(digits.join('').slice(0,12)) : NaN;};
+    const here=number(entries[index]);
+    if(Number.isNaN(here))return -1;
+    if(number(entries[index+1])>here)return index+1;
+    if(number(entries[index-1])>here)return index-1;
+    return -1;
+  }
+  async function startPlayback(view,group,ep,start,key,fromPlayer) {
+    if(detailView!==view || view.starting || !view.data) {
+      if(fromPlayer && player.isOpen())player.close();
+      return;
+    }
+    const movie=view.data, source=view.playSource, sourceKey=view.active, track=movie.tracks[group], entry=track.episodes[ep];
     const ticket={};view.starting=ticket;view.playError='';
+    if(fromPlayer)view.episodePage=Math.floor(ep/episodesPerPage);
     const lines=view.quality.ranked(sourceKey);
     if(!lines.some(l=>l.key===sourceKey && l.track===group && l.episode===ep) && view.quality.episode!==entry.label)
       view.quality.forEpisode(entry.label);
     fillProviders(view);
     await view.quality.wait(view.manual==='track'?500:5500);
-    if(detailView!==view || ticket!==view.starting || view.active!==sourceKey)return;
+    if(detailView!==view || ticket!==view.starting)return;
+    if(view.active!==sourceKey) {
+      view.starting=null;
+      if(fromPlayer && player.isOpen())player.close();
+      return;
+    }
     let ranked=view.quality.ranked(sourceKey);
     if(start>0)ranked=resumeLines(view,ranked);
     if(view.manual)ranked=ranked.filter(l=>l.key===sourceKey);
@@ -588,17 +1120,19 @@
     const first=view.manual==='track' ? specified || raw :
       ranked.find(l=>!l.failed && !l.unsupported) || ranked.find(l=>!l.unsupported) || (specified?.unsupported && !view.manual ? null : raw);
     if(!first) {
-      view.starting=null;view.playError='当前找到的线路均超出电视支持的规格';fillProviders(view);return;
+      view.starting=null;view.playError='当前找到的线路均超出电视支持的规格';
+      if(fromPlayer && player.isOpen())player.close();
+      fillProviders(view);return;
     }
-    const options=[],seen=new Set();
-    function add(line,url) {
-      if(url && !seen.has(url)){seen.add(url);options.push({...line,url});}
+    const options=[], seen=new Set();
+    function add(line,url,spare) {
+      if(url && !seen.has(url)){seen.add(url);options.push({...line,url,spare:!!spare});}
     }
     add(first,first.url);
-    if(view.manual==='track')add(first,first.master);
+    if(view.manual==='track')add(first,first.master,true);
     const compatible=l=>!l.edition && !first.edition || l.key===first.key && l.edition===first.edition;
     for(const l of ranked)if(!l.unsupported && !l.failed && compatible(l))add(l,l.url);
-    for(const l of [first,...ranked])if(!l.unsupported && compatible(l))add(l,l.master);
+    for(const l of [first,...ranked])if(!l.unsupported && compatible(l))add(l,l.master,true);
     if(compatible(raw) && !specified?.unsupported)add(raw,raw.url);
     // A slow metadata server must not remove existing same-edition fallback tracks.
     if(first.key===sourceKey)for(const [i,t] of movie.tracks.entries()) {
@@ -606,33 +1140,40 @@
       if(e && !ranked.some(l=>l.key===sourceKey && l.track===i && l.unsupported))add({...raw,track:i,name:t.name},e.url);
     }
     view.starting=null;
-    player.open({title:movie.title+' · '+first.label,source:label(registry.sites,first.source),
-      sources:options.map(l=>label(registry.sites,l.source)),lines:options.map(l=>l.name),
+    const entries=track.episodes, later=following(entries,ep);
+    const jump=i=>startPlayback(view,group,i,0,'episode-'+i,true);
+    player.open({title:movie.title+(entries.length>1 ? ' · '+first.label : ''),source:label(registry.sites,first.source),
+      sources:options.map(l=>label(registry.sites,l.source)),lines:options.map(l=>l.name+(l.spare ? ' · 备用清单' : '')),
       qualities:options.map(l=>l.quality && !l.failed ? (l.adaptive?'自适应上限 ':'')+l.quality:''),urls:options.map(l=>l.url),start,
+      // The stream's own figures let the television open an adaptive ladder at its best rung.
+      specs:options.map(l=>({adaptive:!!l.adaptive && !l.failed,bitrate:Number(l.bitrate) || 0})),
+      episodes:entries.length>1 ? {labels:entries.map(e=>e.label),index:ep} : null,
+      onEpisode:jump,
+      next:later>=0 ? {label:entries[later].label,run:()=>jump(later)} : null,
+      onAbort:()=>{view.starting=null;},
       onProgress:(pos,duration,ended,index)=>{
-        const l=options[index],m=l.key===sourceKey ? movie : {...movie,id:l.id,title:view.movie.title,
+        const l=options[index], m=l.key===sourceKey ? movie : {...movie,id:l.id,title:view.movie.title,
           picture:view.movie.picture || movie.picture,subject:(view.source===discoverySource?view.movie.id:view.movie.subject) || movie.subject};
         record(l.source,m,l.label,l.name,pos,duration,ended,l.edition);
       },
       onClose:()=>{
         if(detailView!==view)return;
-        view.resume=historyItems().find(r=>!r.ended && r.position>5 && (!r.duration || r.position+10<r.duration) && sameSaved(view.source,view.movie,r));
+        view.resume=historyItems().find(r=>unfinished(r) && sameSaved(view.source,view.movie,r));
         renderPlayback(view,key);refreshQuality(view);
       }});
     fillProviders(view);
   }
   function renderPlayback(view,refocus) {
     if(detailView!==view || !view.data)return;
-    const m=view.data,origin=view.playSource;
+    const m=view.data, origin=view.playSource;
     view.playback.replaceChildren();view.playAction.replaceChildren();
-    view.meta.textContent=[view.movie.rating ? view.movie.rating+' 分' : '',m.year,m.area,m.kind,label(registry.sites,origin)].filter(Boolean).join(' · ');
+    view.eyebrow.textContent=m.family || view.movie.family || '';
     view.credits.replaceChildren();
-    for(const [label,text] of [['导演',m.director],['主演',m.actors]])if(text)view.credits.append(el('dt','',label),el('dd','',text));
+    for(const [name,text] of [['导演',m.director],['主演',m.actors]])if(text)view.credits.append(el('dt','',name),el('dd','',text));
     view.credits.hidden=!view.credits.childElementCount;
     if(view.synopsis.textContent!==(m.synopsis || '')) {
-      view.synopsis.textContent=m.synopsis || '';view.synopsis.classList.remove('expanded');
-      view.synopsisToggle.textContent='展开简介';view.synopsisToggle.setAttribute('aria-expanded','false');
-      view.synopsisToggle.hidden=view.synopsis.scrollHeight<=view.synopsis.clientHeight+1;
+      view.synopsis.textContent=m.synopsis || '';
+      view.synopsisToggle.hidden=!m.synopsis || view.synopsis.scrollHeight<=view.synopsis.clientHeight+1;
     }
     const previous=view.resume || historyItems().find(r=>String(r.movie.id)===String(m.id) && r.source===origin && !r.ended);
     const current=m.tracks[view.trackIndex];
@@ -642,112 +1183,116 @@
     const savedEpisode=previous ? (line && sameEdition(current.episodes[line.episode])?line.episode:current.episodes.findIndex(e=>e.label===previous.episode && sameEdition(e))) : -1;
     const resume=savedEpisode>=0 && previous.position>5 && (!previous.duration || previous.position+10<previous.duration);
     const firstLine=view.quality.episode===view.firstEpisode && view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex);
-    view.playAction.append(button(resume?'继续播放':'播放',()=>startPlayback(view,view.trackIndex,resume?savedEpisode:firstLine?.episode || 0,resume?previous.position:0,'play'),'play','primary'));
-    const manyTracks=m.tracks.length>1,entries=m.tracks[view.trackIndex].episodes,manyEpisodes=entries.length>1;
+    const manyTracks=m.tracks.length>1, entries=current.episodes, manyEpisodes=entries.length>1;
+    const opening=resume ? savedEpisode : firstLine?.episode || 0;
+    const play=action('play',resume ? '继续播放' : '播放',()=>startPlayback(view,view.trackIndex,opening,resume?previous.position:0,'play'),'play','primary');
+    const hint=[manyEpisodes ? entries[opening].label : '',resume ? stamp(previous.position) : ''].filter(Boolean).join(' · ');
+    if(hint)play.append(el('small','',hint));
+    view.playAction.append(play);
     view.playback.hidden=!manyTracks && !manyEpisodes;
-    if(manyTracks || manyEpisodes)view.playback.append(el('h2','',manyTracks && manyEpisodes?'线路与选集':manyTracks?'播放线路':'选集'));
+    if(manyTracks || manyEpisodes) {
+      const heading=el('h2','',manyEpisodes ? '选集' : '播放线路');
+      if(manyEpisodes)heading.append(el('small','','共 '+entries.length+' 集'));
+      view.playback.append(heading);
+    }
     if(manyTracks) {
-      const lines=el('div','track-list');view.playback.append(lines);
+      const lines=el('div','strip h-scroll');lines.setAttribute('data-enter','');view.playback.append(lines);
       m.tracks.forEach((t,i)=>{
-        const b=button(t.name,()=>{view.manual='track';view.starting=null;view.playError='';view.trackIndex=i;view.episodePage=0;renderPlayback(view,'track-'+i);fillProviders(view);},'track-'+i);
+        const b=button(t.name,()=>{view.manual='track';view.starting=null;view.playError='';view.trackIndex=i;view.episodePage=0;renderPlayback(view,'track-'+i);fillProviders(view);},'track-'+i,'chip');
         b.setAttribute('aria-pressed',String(i===view.trackIndex));lines.append(b);
       });
     }
     if(manyEpisodes) {
       const pageCount=Math.ceil(entries.length/episodesPerPage);
       view.episodePage=Math.min(view.episodePage,pageCount-1);
-      const start=view.episodePage*episodesPerPage,end=Math.min(start+episodesPerPage,entries.length);
+      const start=view.episodePage*episodesPerPage, end=Math.min(start+episodesPerPage,entries.length);
       if(pageCount>1) {
-        const pager=el('div','episode-pager');
-        const prev=button('上一组',()=>{view.episodePage--;renderPlayback(view,'episode-'+(start-episodesPerPage));},'episode-prev');
-        const next=button('下一组',()=>{view.episodePage++;renderPlayback(view,'episode-'+end);},'episode-next');
-        prev.disabled=!start;next.disabled=end===entries.length;
-        pager.append(el('span','',(start+1)+'–'+end+' / '+entries.length+' 集'),prev,next);view.playback.append(pager);
+        const pager=el('div','strip h-scroll');pager.setAttribute('data-enter','');
+        for(let i=0;i<pageCount;i++) {
+          const from=i*episodesPerPage+1, to=Math.min((i+1)*episodesPerPage,entries.length);
+          const b=button(from+'–'+to,()=>{view.episodePage=i;renderPlayback(view,'group-'+i);},'group-'+i,'chip');
+          b.setAttribute('aria-pressed',String(i===view.episodePage));pager.append(b);
+        }
+        view.playback.append(pager);
       }
-      const episodes=el('div','episode-list');view.playback.append(episodes);
+      const episodes=el('div','episode-list'+(entries.slice(start,end).some(e=>e.label.length>7) ? ' wide' : ''));
+      view.playback.append(episodes);
       entries.slice(start,end).forEach((e,offset)=>{
-        const i=start+offset;episodes.append(button(e.label,()=>startPlayback(view,view.trackIndex,i,0,'episode-'+i),'episode-'+i));
+        const i=start+offset;
+        const b=button(e.label,()=>startPlayback(view,view.trackIndex,i,0,'episode-'+i),'episode-'+i);
+        if(i===savedEpisode)b.setAttribute('aria-current','true');
+        b.title=e.label;episodes.append(b);
       });
     }
-    if(refocus)focus(focusKey(refocus));
+    paintMeta(view);
+    if(refocus)focus(focusKey(refocus),true);
   }
+
+  // ---------- Remote control ----------
   function goBack() {
-    if (player.isOpen()) { player.close(); return; }
-    if (!$('filter-sheet').hidden) { closeFacets(); return; }
-    if (!picker.hidden) { closePicker(); return; }
-    if (detailView) { exitDetail(); return; }
-    if (tab!=='library') {switchTab('library');return;}
+    if(player.isOpen()) {player.back();return;}
+    if(!sheet.hidden) {closeFacets();return;}
+    if(!picker.hidden) {closePicker();return;}
+    if(detailView) {exitDetail();return;}
+    const active=document.activeElement;
+    // From inside a page, Back first returns to the top bar.
+    if(active && active!==main && main.contains(active)) {
+      glide(main,0,0);focus(activeTab());return;
+    }
+    if(tab!=='home') {switchTab('home');focus(activeTab());return;}
     window.close();
   }
-  function navigate(direction) {
-    const scope=player.isOpen() ? $('player-controls') : !$('filter-sheet').hidden ? $('filter-sheet') : !picker.hidden ? picker : $('shell');
-    const items=[...scope.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(n=>n.getClientRects().length);
-    const current=document.activeElement;
-    if (!items.includes(current)) { focus(items[0]); return; }
-    const a=current.getBoundingClientRect();
-    const horizontal=direction==='left' || direction==='right';
-    const sign=direction==='left' || direction==='up' ? -1 : 1;
-    const ax=(a.left+a.right)/2, ay=(a.top+a.bottom)/2;
-    let best=null, score=Infinity;
-    items.forEach(n=>{
-      if(n===current) return;
-      const b=n.getBoundingClientRect(), bx=(b.left+b.right)/2, by=(b.top+b.bottom)/2;
-      const forward=(horizontal ? bx-ax : by-ay)*sign;
-      const cross=Math.abs(horizontal ? by-ay : bx-ax);
-      if(forward<2) return;
-      const overlap=horizontal ? Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top) : Math.min(a.right,b.right)-Math.max(a.left,b.left);
-      if (horizontal && overlap<1) return;
-      if (!horizontal && (sign<0 ? b.bottom>a.top+3 : b.top<a.bottom-3)) return;
-      const cost=forward+cross*1.8+(overlap<=0 ? innerWidth*2 : 0);
-      if(cost<score) {best=n;score=cost;}
-    });
-    focus(best);
-  }
+  document.addEventListener('mousemove',e=>{
+    // A page that scrolls beneath a resting pointer must not steal the remote's focus.
+    if(e.screenX===pointerX && e.screenY===pointerY)return;
+    pointerX=e.screenX;pointerY=e.screenY;pointer=true;
+  });
+  document.addEventListener('mouseover',e=>{
+    if(!pointer)return;
+    const target=e.target.closest && e.target.closest('button');
+    if(!target || target.disabled || target===document.activeElement || !scope().contains(target))return;
+    try { target.focus({preventScroll:true}); } catch (_) {}
+  });
   document.addEventListener('keydown',e=>{
-    if(e.isComposing || e.keyCode===229) return;
+    if(e.isComposing || e.keyCode===229)return;
     const input=e.target instanceof HTMLInputElement;
     const code=e.keyCode || e.which;
     if(code===461 || e.key==='Escape' || (e.key==='Backspace' && !input)) {
-      e.preventDefault(); goBack(); return;
+      e.preventDefault();goBack();return;
     }
-    if(player.isOpen()) {
-      if ([415,19,250,413,412,417].includes(code)) {
-        e.preventDefault();
-        if(code===413) player.close();
-        else if(code===412 || code===417) player.seek(code===412?-30:30);
-        else if(code===250 || (code===415 && $('video').paused) || (code===19 && !$('video').paused)) player.togglePlay();
-        return;
-      }
-      if(player.controlsHidden() && (e.key==='Enter' || /^Arrow/.test(e.key) || (code>=37 && code<=40))) {
-        e.preventDefault(); player.show(); focus($('play-toggle')); return;
-      }
-      player.show();
-    }
-    if ((code===13 || e.key==='Enter') && e.target instanceof HTMLButtonElement) {
+    pointer=false;
+    if(player.isOpen() && player.handleKey(e)) {e.preventDefault();return;}
+    if((code===13 || e.key==='Enter') && input && e.target.form) {
+      // The remote's confirm key submits the search without relying on the on-screen keyboard.
       e.preventDefault();
-      if (!e.repeat && !e.target.disabled) e.target.click();
+      if(!e.repeat)e.target.form.requestSubmit ? e.target.form.requestSubmit() : e.target.form.dispatchEvent(new Event('submit',{cancelable:true}));
       return;
     }
-    const directions={37:'left',38:'up',39:'right',40:'down'};
-    const direction=directions[code] || ({ArrowLeft:'left',ArrowUp:'up',ArrowRight:'right',ArrowDown:'down'})[e.key];
+    if((code===13 || e.key==='Enter') && e.target instanceof HTMLButtonElement) {
+      e.preventDefault();
+      if(!e.repeat && !e.target.disabled)e.target.click();
+      return;
+    }
+    const direction=({37:'left',38:'up',39:'right',40:'down'})[code] || ({ArrowLeft:'left',ArrowUp:'up',ArrowRight:'right',ArrowDown:'down'})[e.key];
     if(direction && !(input && (direction==='left' || direction==='right'))) {
-      e.preventDefault(); navigate(direction);
+      e.preventDefault();navigate(direction,e.repeat);
     }
   });
   async function boot() {
     const token=++version;clearMain();updateHeader();
-    heading(document.querySelector('.brand').textContent.trim()); notice(main,'正在读取栏目…');
+    main.append(notice('正在准备片库…',null,true));
     try {
       const [config,discovery]=await Promise.all([api('sources'),api('discoveryConfig')]);
-      if(token!==version) return;
-      registry=config;sections=discovery.sections;populateSections();
+      if(token!==version)return;
+      registry=config;sections=discovery.sections;
       const savedSite=readSaved('source',''), savedLive=readSaved('live','');
       site=registry.sites.some(s=>s.id===savedSite) ? savedSite : registry.defaultSource;
       liveSite=registry.live.some(s=>s.id===savedLive) ? savedLive : registry.live[0].id;
-      await draw();
+      focus(activeTab());
+      draw({boot:!booted});booted=true;
     } catch(error) {
-      if(token!==version) return;
-      main.replaceChildren(); heading('片库'); notice(main,error.message,boot); focus(focusKey('retry'));
+      if(token!==version)return;
+      main.replaceChildren(notice(error.message,boot));focus(focusKey('retry'));
     }
   }
   boot();
