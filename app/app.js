@@ -86,21 +86,21 @@
   // ---------- The television's catalogue service ----------
   function api(method, params={}) {
     return new Promise((resolve, reject) => {
-      let bridge, complete=false;
-      function done(error, data) {
+      let bridge=null,complete=false;
+      function done(error,data) {
         if(complete)return;
         complete=true;clearTimeout(timer);
         if(error)reject(error); else resolve(data);
       }
       const timer=setTimeout(()=>{
         done(new Error('片源响应超时，可重试或切换片源。'));
-        try { if(bridge)bridge.cancel(); } catch (_) {}
+        if(bridge)try { bridge.cancel(); } catch (_) {}
       }, method==='discover' && (params.values?.['地区']==='国外' || params.values?.['类型']==='综艺') ? 55000 : 26000);
-      if(window.GarageVaultCatalog) {
-        Promise.resolve().then(()=>window.GarageVaultCatalog(method,params)).then(data=>done(null,data),done);
+      if(window.GarageVaultPlatform?.catalog) {
+        Promise.resolve().then(()=>window.GarageVaultPlatform.catalog(method,params)).then(data=>done(null,data),done);
         return;
       }
-      if(typeof WebOSServiceBridge!=='function') {done(new Error('电视数据服务未就绪。'));return;}
+      if(typeof WebOSServiceBridge!=='function') { done(new Error('电视数据服务未就绪。')); return; }
       bridge=new WebOSServiceBridge();
       bridge.onservicecallback=raw=>{
         try {
@@ -1304,8 +1304,13 @@
     if(e.isComposing || e.keyCode===229)return;
     const input=e.target instanceof HTMLInputElement;
     const code=e.keyCode || e.which;
-    if(code===461 || e.key==='Escape' || (e.key==='Backspace' && !input)) {
-      e.preventDefault();if(!goBack())window.close();return;
+    if(code===461 || code===10009 || e.key==='Escape' || (e.key==='Backspace' && !input)) {
+      e.preventDefault();
+      if(!goBack()) {
+        if(window.GarageVaultPlatform?.exit)window.GarageVaultPlatform.exit();
+        else window.close();
+      }
+      return;
     }
     pointer=false;
     if(player.isOpen() && player.handleKey(e)) {e.preventDefault();return;}

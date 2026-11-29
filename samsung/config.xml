@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://github.com/Johnhe1997/garage-vault-tv" version="0.9.0" viewmodes="maximized">
+    <tizen:application id="GarageVlt1.GarageVault" package="GarageVlt1" required_version="5.0"/>
+    <content src="index.html"/>
+    <name>车房宝库</name>
+    <name xml:lang="en">Garage Vault</name>
+    <icon src="rockstar.png"/>
+    <access origin="*"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:content-security-policy>default-src 'self'; script-src 'self' file:; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; connect-src http: https:; media-src http: https:; object-src 'self'</tizen:content-security-policy>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

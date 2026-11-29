@@ -1,14 +1,16 @@
 # Garage Vault TV · 车房宝库 TV 版
 
-在极米 Z7X 投影仪或 LG 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
+在极米 Z7X 投影仪、LG webOS 或三星 Q60R 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
 
-Open **Garage Vault** on an XGIMI Z7X projector or an LG TV to browse films, series, variety shows and live TV with the remote. The player uses the media pipeline on the device. The on-screen interface is in Simplified Chinese.
+Open **Garage Vault** on an XGIMI Z7X projector, LG webOS TV or Samsung Q60R TV to browse films, series, variety shows and live TV with the remote. Playback uses Android media decoding, the native webOS player or Samsung AVPlay. The on-screen interface is in Simplified Chinese.
 
-[简体中文](#简体中文) · [English](#english) · [极米 Z7X APK][apk] · [LG webOS IPK][ipk] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
+[简体中文](#简体中文) · [English](#english) · [极米 Z7X APK][apk] · [LG IPK][ipk] · [Samsung Q60R WGT][wgt] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
 
-v0.8.0 Z7X APK · SHA-256 `f5a1e2ad84d3b286b01179b09da0d6e7f70f787b313eeb72632a30aad5f747a3`
+v0.9.0 Z7X APK · SHA-256 `3b140168c778601dd0592ec9ebd35539d77e9746446767d5195c8f0a1f33effe`
 
-v0.8.0 IPK · SHA-256 `9e2842c57ab0148df2170fb83250907f6527d5ac3a82837facf3534724caadc7`
+v0.9.0 IPK · SHA-256 `c2d1923e51379c6cf5b8122786cf55b05780af02b702c5d278f0503594bb5190`
+
+v0.9.0 Samsung Q60R WGT (unsigned) · SHA-256 `dd8b94935409becd8fe1f28471e6e7a80490c078dba0613c14104152249c8693`
 
 ## 简体中文
 
@@ -19,7 +21,7 @@ v0.8.0 IPK · SHA-256 `9e2842c57ab0148df2170fb83250907f6527d5ac3a82837facf353472
 3. 已经通过 ADB 授权连接投影仪的用户也可以在下载目录运行以下命令。以后用同一签名的新版覆盖安装可以保留本机收藏和观看进度。
 
 ```sh
-adb install -r ./garage-vault-tv_0.8.0_z7x.apk
+adb install -r ./garage-vault-tv_0.9.0_z7x.apk
 ```
 
 APK 面向 Android 9（API 28）及以上版本，使用系统 WebView 和 Android 媒体解码。界面、15 个点播目录、两份直播配置和备用榜单都在包内，联网即可使用。对于可单独选择的已知清晰度，自动选线优先匹配 1080p，带独立音轨的自适应清单由播放器自行选择码率。[Z7X 固件机型记录][z7x] · [Android TV 桌面规范][android-tv]
@@ -33,12 +35,30 @@ APK 面向 Android 9（API 28）及以上版本，使用系统 WebView 和 Andro
 3. 将 `myTV` 换成自己的电视名，执行安装命令。
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.8.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.9.0_all.ipk
 ```
 
 安装完成后，在 LG 主页找到黄色 **R★** 图标，打开 **车房宝库**。覆盖安装会沿用电视上已有的观看历史、收藏和筛选条件。
 
 侧载应用依赖有效的开发者会话。可在电视的 Developer Mode 中查看剩余时间，并在到期前点 **EXTEND** 续期。[LG 会话说明][devmode]
+
+### 安装到三星 Q60R（55 英寸）
+
+适配型号为 **QA55Q60RAJXXZ**，属于 2019 年 Q60R 系列。应用自带片库与榜单快照，在电视上直接访问片源。界面按 Chromium 63 构建，HLS 和 MP4 交给三星 AVPlay。自动选线识别片源明确标注的 AV1、杜比视界和超规格帧率。三星遥控器支持方向键、确定、返回和播放/暂停。[机型与 Tizen 版本][samsung-model] · [三星视频规格][samsung-media]
+
+1. 将电视和电脑接入同一局域网。在电视 **Apps** 页输入 **12345**，打开 **Developer Mode**，填入电脑的局域网 IPv4 地址并重启电视。
+2. 使用带 Samsung Certificate Extension 的 Tizen 开发工具连接电视。用自己的 Samsung 账号创建 TV 作者证书和 Public 分发证书，将此电视的 DUID 加入分发证书。在设备管理器为该电视执行 **Permit to install applications**。[真机连接][samsung-device] · [三星证书][samsung-cert]
+3. 下载三星版未签名 WGT，解压后用自己的证书重新打包。下面以证书配置名 `MySamsungTV` 为例。在 `sdb devices` 中查到电视的目标名称，替换 `TV_NAME`。[下载三星 WGT][wgt]
+
+```sh
+unzip garage-vault-tv_0.9.0_samsung-q60r_unsigned.wgt -d q60r-widget
+mkdir -p q60r-signed
+tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
+tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
+tizen run -p GarageVlt1.GarageVault -t TV_NAME
+```
+
+开发者可运行 `npm --prefix samsung ci`、`npm --prefix samsung test` 和 `node samsung/build.cjs` 构建同一份 WGT。硬件验证已确认 QA55Q60RAJXXZ 的系统为 Tizen 5.0。片源可用性取决于服务端和电视网络。[三星命令行说明][samsung-cli]
 
 ### 找片与播放
 
@@ -81,9 +101,9 @@ Android 构建使用 JDK 17、Node.js 及 Android SDK 35（Build Tools 35.0.0）
 
 维护者在同一次变更中更新中英文的功能说明、安装步骤和来源。电视上验证过的型号和结果记在「webOS 适配与实测」，每个版本的变更说明收录在 GitHub Releases。[维护约定](AGENTS.md) · [版本记录][releases]
 
-正式发版时，将应用和服务的版本号改为相同的新版本，在 `android/` 运行 `./gradlew assembleRelease` 和 `bash sign-release.sh` 签名，再在仓库根目录运行 `node tools/release.js prepare` 生成 IPK 并更新两份安装包的下载信息。提交源码、文档和安装包后，运行 `node tools/release.js publish <发布说明文件>` 将 `main` 和附注标签一同推送。GitHub Actions 会核对带标签的源码、发布 APK 和 IPK，并下载两份附件校验。维护者确认任务成功后，用同一安装包升级电视。[发布工作流][workflow]
+正式发版时同步应用、服务和三星清单版本，安装三星构建依赖，在 `android/` 运行 `./gradlew assembleRelease` 和 `bash sign-release.sh`。在仓库根目录运行 `node tools/release.js prepare` 更新三种安装包的下载信息。发布 PR 带有 `releases/vX.Y.Z.md` 双语说明并更新应用版本时，合并到 `main` 后会自动建标签、发布并重新下载校验三个附件。[发布工作流][workflow]
 
-发布 PR 若同时更新应用版本并包含 `releases/vX.Y.Z.md` 双语说明，合并后会自动发布两份安装包。也可通过已授权的 GitHub 客户端把发布提交同步到 `main`，在 Actions 的 **Run workflow** 选择 `main`，填入 `vX.Y.Z` 和双语发布说明。工作流会建立附注标签并完成同样的发布校验。留空版本号会执行只读检查。[从 GitHub 发版][workflow]
+也可通过已授权的 GitHub 客户端把发布提交同步到 `main`，在 Actions 的 **Run workflow** 选择 `main`，填入 `vX.Y.Z` 和双语发布说明。工作流会建立附注标签并完成同样的发布校验。留空版本号会执行只读检查。[从 GitHub 发版][workflow]
 
 ## English
 
@@ -94,7 +114,7 @@ Android 构建使用 JDK 17、Node.js 及 Android SDK 35（Build Tools 35.0.0）
 3. If the projector already has an authorized ADB connection, you can also run the following command from the download directory. Upgrades signed with the same key retain favorites and watch progress on the device.
 
 ```sh
-adb install -r ./garage-vault-tv_0.8.0_z7x.apk
+adb install -r ./garage-vault-tv_0.9.0_z7x.apk
 ```
 
 The APK targets devices running Android 9 (API 28) or later and uses the system WebView and Android media decoders. The interface, 15 on-demand catalog configurations, two live channel lists and fallback charts ship inside the APK. Online sources require internet access. Automatic source selection prefers known streams that fit a 1080p display. The player selects the bitrate for adaptive masters with separate audio. [Z7X firmware report][z7x] · [Android TV launcher requirements][android-tv]
@@ -108,12 +128,30 @@ On an Android 9 ARM64 emulator with WebView 66, the signed APK passed installati
 3. Replace `myTV` with your paired device name and run the install command.
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.8.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.9.0_all.ipk
 ```
 
 After installation, select the yellow **R★** icon labeled **Garage Vault** on LG Home. An in-place upgrade preserves watch history, favorites and saved filters on the TV.
 
 Sideloaded apps rely on an active Developer Mode session. Check the time remaining on the TV and select **EXTEND** before it expires. [LG session guide][devmode]
+
+### Install on a 55-inch Samsung Q60R
+
+The target is the 2019 **QA55Q60RAJXXZ**. The widget includes the catalog and fallback charts and queries providers directly from the TV. The UI targets Chromium 63. Samsung AVPlay handles HLS and MP4. Source selection checks advertised AV1, Dolby Vision and frame rates against the Q60R profile. The directional pad, OK, Return and Play/Pause work with the shared TV controls. [Model group and Tizen version][samsung-model] · [Samsung video specifications][samsung-media]
+
+1. Connect the TV and computer to the same LAN. In **Apps** on the TV, enter **12345**, enable **Developer Mode**, enter the computer’s LAN IPv4 address and restart the TV.
+2. Connect with the Tizen developer tools and Samsung Certificate Extension. Create a TV author certificate and Public distributor certificate with your Samsung account, add the TV’s DUID and select **Permit to install applications** in Device Manager. [TV connection][samsung-device] · [Samsung certificates][samsung-cert]
+3. Download and unpack the unsigned Samsung WGT, then sign it with your TV certificate profile. Replace `MySamsungTV` with the profile name and `TV_NAME` with the target name shown by `sdb devices`. [Download Samsung WGT][wgt]
+
+```sh
+unzip garage-vault-tv_0.9.0_samsung-q60r_unsigned.wgt -d q60r-widget
+mkdir -p q60r-signed
+tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
+tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
+tizen run -p GarageVlt1.GarageVault -t TV_NAME
+```
+
+To build the same WGT, run `npm --prefix samsung ci`, `npm --prefix samsung test` and `node samsung/build.cjs`. Hardware inspection identified the QA55Q60RAJXXZ as Tizen 5.0. Provider availability depends on the service and the TV’s network. [Samsung CLI reference][samsung-cli]
 
 ### Browse and play
 
@@ -156,9 +194,9 @@ Android builds use JDK 17, Node.js and Android SDK 35 with Build Tools 35.0.0. S
 
 Update both language sections when features, installation steps or sources change. Record device models and observed results under “webOS adaptation and device testing.” Each release has its own bilingual notes on GitHub. [Maintainer guide](AGENTS.md) · [Release history][releases]
 
-For a release, set the app and service manifests to the same new version. Run `./gradlew assembleRelease` and `bash sign-release.sh` in `android/`. At the repository root, run `node tools/release.js prepare` to build the IPK and refresh download details for both packages. Commit the source, docs and package, then run `node tools/release.js publish <notes-file>` to push `main` and its annotated tag together. GitHub Actions checks the tagged source, publishes both packages and downloads both assets for verification. Once the workflow passes, install that same package on the TV. [Release workflow][workflow]
+Set the app, service and Samsung manifests to the same version, install the Samsung build dependencies, then run `./gradlew assembleRelease` and `bash sign-release.sh` in `android/`. At the repository root, run `node tools/release.js prepare` to refresh all three downloads. Merging a version change with bilingual notes in `releases/vX.Y.Z.md` into `main` creates the tag, publishes the packages and verifies all three downloads. [Release workflow][workflow]
 
-Merging a release PR that changes the version and includes bilingual notes in `releases/vX.Y.Z.md` publishes both packages automatically. You can also sync the release commit to `main` with an authorized GitHub client, then select **Run workflow** on `main` and enter `vX.Y.Z` and bilingual release notes. Actions creates the annotated tag and follows the same publication checks. Leave the version blank for a read-only check. [Publish from GitHub][workflow]
+You can also sync the release commit to `main` with an authorized GitHub client, then select **Run workflow** on `main` and enter `vX.Y.Z` and bilingual release notes. Actions creates the annotated tag and follows the same publication checks. Leave the version blank for a read-only check. [Publish from GitHub][workflow]
 
 ## Credits
 
@@ -180,10 +218,10 @@ Merging a release PR that changes the version and includes bilingual notes in `r
 
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
-[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.8.0/garage-vault-tv_0.8.0_z7x.apk
+[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.9.0/garage-vault-tv_0.9.0_z7x.apk
 [z7x]: https://github.com/pengchujin/aerial-tv/issues/107
 [android-tv]: https://developer.android.com/training/tv/get-started/create
-[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.8.0/garage-vault-tv_0.8.0_all.ipk
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.9.0/garage-vault-tv_0.9.0_all.ipk
 [releases]: https://github.com/Johnhe1997/garage-vault-tv/releases
 [workflow]: https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml
 [app]: app/
@@ -213,3 +251,10 @@ The project code is licensed under the GNU Affero General Public License v3. Fil
 [sherlock]: https://commons.wikimedia.org/wiki/File:Sherlock_jr_poster.jpg
 [ghy]: https://ghyculturemedia.com/%e3%80%8a%e7%81%b5%e9%ad%82%e6%91%86%e6%b8%a1%e3%80%8b%e6%b5%ae%e7%94%9f%e6%a2%a6%e7%b3%bb%e5%88%97%e7%ac%ac%e4%b8%89%e9%83%a8%e4%bb%8a%e6%97%a5%e4%b8%8a%e7%ba%bf-%e9%95%bf%e4%bf%a1/?lang=cn
 [rockstar]: https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png
+
+[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.9.0/garage-vault-tv_0.9.0_samsung-q60r_unsigned.wgt
+[samsung-model]: https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html
+[samsung-media]: https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2019-tv-video-specifications.html
+[samsung-device]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html
+[samsung-cert]: https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode/creating-certificates.html
+[samsung-cli]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html

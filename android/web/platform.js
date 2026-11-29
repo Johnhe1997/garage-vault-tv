@@ -20,7 +20,9 @@ if (measure.offsetHeight !== 1) document.documentElement.classList.add('legacy-g
 measure.remove();
 
 const catalog = require('../../service/catalog');
-window.GarageVaultCatalog = (method, params) => {
-    if (!Object.prototype.hasOwnProperty.call(catalog, method)) throw Error('没有这个方法。');
-    return catalog[method](method === 'streamQuality' ? {...params, preferredHeight: 1080} : params);
+window.GarageVaultPlatform = {
+    catalog(method, params) {
+        if (!Object.prototype.hasOwnProperty.call(catalog, method)) throw Error('没有这个方法。');
+        return catalog[method](method === 'streamQuality' ? {...params, profile: 'xgimi-z7x'} : params);
+    }
 };

@@ -75,7 +75,7 @@ public class TvSmokeTest {
         fail(expression + "  " + js("({phase:window.GarageVaultPlayer && GarageVaultPlayer.state(),focus:document.activeElement.outerHTML.slice(0,100)})"));
     }
     @Test public void remoteAndCatalog() throws Exception {
-        assertEquals("15", js("GarageVaultCatalog('sources',{}).sites.length"));
+        assertEquals("15", js("GarageVaultPlatform.catalog('sources',{}).sites.length"));
         js("document.querySelector('[data-tab=home]').focus()");
         device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
         waitFor("document.activeElement.dataset.tab === 'movie'");

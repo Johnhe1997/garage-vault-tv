@@ -582,7 +582,7 @@ test('the Z7X prefers the 1080p HLS variant while webOS retains the highest comp
     const base = 'https://example.org/master.m3u8';
     const body = ['#EXTM3U', '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=3840x2160', '4k.m3u8',
         '#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080', 'hd.m3u8'].join('\n');
-    assert.equal(master(body,base,1080).url, 'https://example.org/hd.m3u8');
+    assert.equal(master(body,base,'xgimi-z7x').url, 'https://example.org/hd.m3u8');
     assert.equal(master(body,base).url, 'https://example.org/4k.m3u8');
-    assert.equal(master(body.split('\n').slice(0,3).join('\n'),base,1080).spec.height, 2160);
+    assert.equal(master(body.split('\n').slice(0,3).join('\n'),base,'xgimi-z7x').spec.height, 2160);
 });

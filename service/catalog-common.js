@@ -15,7 +15,7 @@ function publicHttp(value, base) {
         const url = new URL(value.trim(), base);
         const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return '';
-        // The URL parser canonicalizes IPv4 and brackets IPv6 literals.
+        // The URL parser canonicalizes numeric addresses, including short IPv4 forms.
         const family = host.includes(':') ? 6 : /^\d+\.\d+\.\d+\.\d+$/.test(host) ? 4 : 0;
         if (family === 6 && (!/^[23][a-f\d]{3}:/.test(host) || /^2001:db8:/.test(host))) return '';
         if (!family && (!host.includes('.') || /(^|\.)(localhost|local|lan|internal|home|test|invalid)$/.test(host))) return '';

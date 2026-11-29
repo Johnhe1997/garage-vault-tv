@@ -438,7 +438,7 @@ window.GarageVaultPlayer = (() => {
     const confirm=code===13 || e.key==='Enter';
     if(code===415) {if(video.paused)togglePlay(); else show();return true;}
     if(code===19) {if(!video.paused)togglePlay(); else show();return true;}
-    if(code===179 || code===250) {togglePlay();return true;}
+    if(code===179 || code===250 || code===10252) {togglePlay();return true;}
     if(code===413) {close();return true;}
     if(code===412 || code===417) {nudge(code===412?-1:1);return true;}
     if((code===33 || code===34) && current.live && current.onStep) {current.onStep(code===33?1:-1);return true;}
@@ -495,7 +495,7 @@ window.GarageVaultPlayer = (() => {
   video.addEventListener('playing',()=>{
     if(!current || !ready || failed)return;
     if(handedStart) {restore();handedStart=0;}
-    restore();setPhase('playing','');lastSecond=-1;lastProgress=Number(video.currentTime) || 0;
+    restore();refreshTracks();showSource();setPhase('playing','');lastSecond=-1;lastProgress=Number(video.currentTime) || 0;
     if(!watchTimer)watchProgress();
     paint(true);save(true);show();
   });
