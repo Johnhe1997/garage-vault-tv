@@ -51,7 +51,7 @@ verify_asset() {
     [[ -n "$asset_id" ]] || { echo "Release is missing $asset_name" >&2; exit 1; }
     gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$asset_id" > "$tmp/download"
     if [[ -n "$expected_digest" ]]; then
-        echo "$expected_digest  $tmp/download" | sha256sum -c
+        echo "$expected_digest  $tmp/download" | sha256sum -c -
     else
         cmp "$artifact" "$tmp/download"
         sha256sum "$artifact"
@@ -66,7 +66,7 @@ if [[ -f samsung/build.cjs ]]; then
     [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo 'Missing Samsung WGT checksum' >&2; exit 1; }
     if [[ "$mode" == publish ]]; then
         node samsung/build.cjs "$tmp"
-        echo "$expected  $tmp/$widget" | sha256sum -c
+        echo "$expected  $tmp/$widget" | sha256sum -c -
         verify_asset "$tmp/$widget"
     else
         verify_asset "$tmp/$widget" "$expected"
