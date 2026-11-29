@@ -38,7 +38,9 @@ README 顶部的版本与 SHA-256、两处 `ares-install` 命令和 `[ipk]` 下�
 
 3. 检查变更，将源码、测试、双语 README 和正式 IPK 一起提交到 `main`。若要清理 `dist/` 的上一版，先核对相应标签或 Release 已保存同一份旧包，再移除该已归档文件。
 4. 运行 `node tools/release.js publish /path/to/release-notes.md`。它将 IPK 的 SHA-256 写入 `vX.Y.Z` 附注标签，并用一次原子推送同步 `main` 和该标签。现有标签与本地提交、校验值都一致时可以重试。若 GitHub 已有新提交，先核对远端变更，保留已发布版本的标签及附件。
-5. 跟进对应标签的 **Verify and publish** 任务。Actions 核对标签指向的代码、安装包和 README，在草稿中上传附件，重新下载逐字节比对后公开 Release。仓库当前发行版本应出现在 Releases 的 **Latest**。确认远端 `main` 包含发布提交、标签指向该提交、Release 附件名和 SHA-256 均匹配，再报告 GitHub 上线成功。[Actions](https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml) · [Latest](https://github.com/Johnhe1997/garage-vault-tv/releases/latest)
+
+   使用 GitHub 连接或桌面客户端时，先把完整提交同步到远端 `main`，再在 **Verify and publish → Run workflow** 选择 `main`，填入精确的 `release_tag` 和双语 `notes`。工作流使用仓库自带的短期凭据建标签、发布和校验。已有标签会核对原始发布源码和 IPK。版本留空只做检查。远端创建标签后，用已授权的 Git 客户端取回该标签，例如 `git fetch origin tag vX.Y.Z`，核对本地与远端指向同一发布提交。两条路径都由本次执行上线的维护者跟进。
+5. 跟进本次 **Verify and publish** 任务。Actions 核对发布源码、安装包和 README，在草稿中上传附件，重新下载逐字节比对后发布到仓库。仓库当前发行版本应出现在 Releases 的 **Latest**。确认远端 `main` 包含发布提交、标签指向该提交、Release 附件名和 SHA-256 均匹配，再报告 GitHub 上线成功。[Actions](https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml) · [Latest](https://github.com/Johnhe1997/garage-vault-tv/releases/latest)
 6. 任务包含电视部署时，覆盖安装刚校验的同一份 IPK，从电视桌面启动并验证这次改动。分别报告 GitHub 发布结果和真机结果。开发期间的本地试装可以在发版前进行。
 
 网络或上传中断时，查看失败步骤。推送中断可以重新执行 `publish`。标签已推送而 Actions 失败时，在对应运行页重试，已上传的同名附件会重新下载比对。包含本工作流的标签如需手动触发，可在 Actions 的 **Run workflow** 选择该标签，或运行 `gh workflow run release.yml --ref vX.Y.Z`。校验冲突时保留已有附件，核对本地包、标签和远端发布记录后处理。使用受保护的 `main` 时，先按仓库规则合并发布提交，再对该提交发版。

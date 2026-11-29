@@ -65,6 +65,8 @@ node tools/preview.js
 
 正式发版时，将应用和服务的版本号改为相同的新版本，运行 `node tools/release.js prepare` 生成 IPK，并同步本页的校验值、下载链接和两处安装命令。提交源码、文档和安装包后，运行 `node tools/release.js publish <发布说明文件>` 将 `main` 和附注标签一同推送。GitHub Actions 会核对带标签的源码、发布对应 IPK，并下载附件校验。维护者确认任务成功后，用同一安装包升级电视。[发布工作流][workflow]
 
+也可通过已授权的 GitHub 客户端把发布提交同步到 `main`，在 Actions 的 **Run workflow** 选择 `main`，填入 `vX.Y.Z` 和双语发布说明。工作流会建立附注标签并完成同样的发布校验。留空版本号会执行只读检查。[从 GitHub 发版][workflow]
+
 ## English
 
 ### Install on an LG TV
@@ -121,6 +123,8 @@ Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 ch
 Update both language sections when features, installation steps or sources change. Record device models and observed results under “webOS adaptation and device testing.” Each release has its own bilingual notes on GitHub. [Maintainer guide](AGENTS.md) · [Release history][releases]
 
 For a release, set the app and service manifests to the same new version. Run `node tools/release.js prepare` to build the IPK and refresh the checksum, download link and both install commands. Commit the source, docs and package, then run `node tools/release.js publish <notes-file>` to push `main` and its annotated tag together. GitHub Actions checks the tagged source, publishes the IPK and downloads the attachment for verification. Once the workflow passes, install that same package on the TV. [Release workflow][workflow]
+
+You can also sync the release commit to `main` with an authorized GitHub client, then select **Run workflow** on `main` and enter `vX.Y.Z` and bilingual release notes. Actions creates the annotated tag and follows the same publication checks. Leave the version blank for a read-only check. [Publish from GitHub][workflow]
 
 ## Credits
 

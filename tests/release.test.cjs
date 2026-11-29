@@ -79,4 +79,13 @@ test('prepare, verify and retry a release against a local bare origin', t => {
     assert.notEqual(run('prepare').status, 0);
     assert.notEqual(run('check', 'v1.2.2').status, 0);
     assert.equal(git('status','--porcelain'),'');
+    write('README.md', docs+'\nDocumentation update.\n');
+    git('add', 'README.md');
+    git('commit', '-m', 'Document the existing release');
+    ok('tag');
+    assert.notEqual(git('rev-parse', 'v1.2.3^{commit}'), git('rev-parse','HEAD'));
+    write('app/index.html', '<title>Unreleased</title>');
+    git('add','app/index.html');
+    git('commit','-m','Change the application');
+    assert.notEqual(run('tag').status, 0);
 });

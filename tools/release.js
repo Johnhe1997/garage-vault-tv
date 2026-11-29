@@ -71,15 +71,19 @@ function comparePackages(rebuilt) {
     }
 }
 
-function verifyTag(digest) {
-    if (git('cat-file', '-t', ref) !== 'tag' || git('rev-parse', ref + '^{commit}') !== git('rev-parse', 'HEAD')) {
-        throw Error(tag + ' must be an annotated tag on this commit');
+function verifyTag(digest, allowLaterDocs = false) {
+    if (git('cat-file', '-t', ref) !== 'tag') throw Error(tag + ' must be an annotated tag');
+    const target = git('rev-parse', ref + '^{commit}');
+    if (target !== git('rev-parse', 'HEAD')) {
+        if (!allowLaterDocs) throw Error(tag + ' does not point to this commit');
+        git('merge-base', '--is-ancestor', target, 'HEAD');
+        git('diff', '--quiet', target, 'HEAD', '--', 'app', 'service', relative);
     }
     const notes = git('for-each-ref', '--format=%(contents)', ref);
     if (!notes.split(/\r?\n/).includes('IPK SHA-256 ' + digest)) throw Error(tag + ' does not record the IPK SHA-256');
 }
 
-function publish(notesFile, digest) {
+function ensureTag(notesFile, digest) {
     if (git('branch', '--show-current') !== 'main') throw Error('Publish the release commit from main');
     if (git('status', '--porcelain', '--untracked-files=all', '--', 'app', 'service', 'tools', 'tests', '.github', 'README.md', 'AGENTS.md', relative)) {
         throw Error('Commit the release changes before publishing');
@@ -91,16 +95,14 @@ function publish(notesFile, digest) {
         if (!notes) throw Error('Release notes are empty');
         execFileSync('git', ['tag', '-a', tag, '-F', '-'], { cwd: root, input: notes + '\n\nIPK SHA-256 ' + digest + '\n' });
     }
-    verifyTag(digest);
-    execFileSync('git', ['push', '--atomic', 'origin', 'refs/heads/main:refs/heads/main', ref + ':' + ref], { cwd: root, stdio: 'inherit' });
-    console.log('Check the GitHub Actions release run and its verified download for ' + tag + '.');
+    verifyTag(digest, true);
 }
 
 function run() {
     const [mode, argument, ...extra] = process.argv.slice(2);
-    if (!['prepare', 'check', 'check-readme', 'publish'].includes(mode) || extra.length ||
+    if (!['prepare', 'check', 'check-readme', 'tag', 'publish'].includes(mode) || extra.length ||
         (argument && (mode === 'prepare' || mode === 'check-readme')) || (mode === 'check' && argument && argument !== tag)) {
-        throw Error('Usage: release.js prepare | check [' + tag + '] | check-readme | publish [notes-file]');
+        throw Error('Usage: release.js prepare | check [' + tag + '] | check-readme | tag [notes-file] | publish [notes-file]');
     }
     if (!/^(0|[1-9]\d{0,8})(\.(0|[1-9]\d{0,8})){2}$/.test(version) || version !== require('../service/package.json').version) {
         throw Error('Use the same X.Y.Z version in app/appinfo.json and service/package.json');
@@ -131,7 +133,11 @@ function run() {
     }
     if (mode === 'check' && argument) verifyTag(digest);
     console.log(tag + '  ' + relative + '\nIPK SHA-256 ' + digest);
-    if (mode === 'publish') publish(argument, digest);
+    if (mode === 'tag' || mode === 'publish') ensureTag(argument, digest);
+    if (mode === 'publish') {
+        execFileSync('git', ['push', '--atomic', 'origin', 'refs/heads/main:refs/heads/main', ref + ':' + ref], { cwd: root, stdio: 'inherit' });
+        console.log('Check the GitHub Actions release run and its verified download for ' + tag + '.');
+    }
 }
 
 try { run(); } catch (error) { console.error(error.message); process.exitCode = 1; }

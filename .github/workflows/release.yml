@@ -7,6 +7,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Publish the version on main (vX.Y.Z). Leave blank for checks only.'
+        required: false
+        type: string
+      notes:
+        description: 'New tag only: release notes in Chinese and English.'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -28,6 +37,14 @@ jobs:
         run: node --test tests/*.test.cjs
       - name: Check both README install commands and the IPK checksum
         run: node tools/release.js check-readme
+      - name: Check the requested release on main
+        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$TAG" = "v$(node -p "require('./app/appinfo.json').version")"
+          node tools/release.js check
       - name: Verify tagged source, package and annotation
         if: github.ref_type == 'tag'
         env:
@@ -44,21 +61,40 @@ jobs:
 
   publish:
     needs: check
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: release-${{ github.ref }}
+      group: release-${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v6
+        if: github.ref == 'refs/heads/main'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Create or verify the requested annotated tag
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release_tag }}
+          RELEASE_NOTES: ${{ inputs.notes }}
+        run: |
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$(git rev-parse HEAD)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/release-notes.md"
+          node tools/release.js tag "$RUNNER_TEMP/release-notes.md"
+          git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG:refs/tags/$TAG"
       - name: Publish the checked IPK and verify the downloaded bytes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
         run: bash tools/github-release.sh publish "$TAG"
