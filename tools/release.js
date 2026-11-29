@@ -19,7 +19,12 @@ const artifact = path.join(root, relative);
 const readme = path.join(root, 'README.md');
 const download = 'https://github.com/Johnhe1997/garage-vault-tv/releases/download/' + tag + '/' + name;
 
-function releaseFields(markdown, digest) {
+const samsungBuilder = path.join(root, 'samsung', 'build.cjs');
+const samsung = fs.existsSync(samsungBuilder);
+const widget = 'garage-vault-tv_' + version + '_samsung-q60r_unsigned.wgt';
+const widgetField = /^v[\d.]+ Samsung Q60R WGT \(unsigned\) · SHA-256 `([0-9a-f]{64})`$/m;
+
+function releaseFields(markdown, digest, widgetDigest) {
     function replace(pattern, count, replacement) {
         if ((markdown.match(pattern) || []).length !== count) {
             throw Error('Expected ' + count + ' README release field(s) matching ' + pattern);
@@ -29,6 +34,13 @@ function releaseFields(markdown, digest) {
     replace(/^v[\d.]+ IPK · SHA-256 `[0-9a-f]{64}`$/gm, 1, tag + ' IPK · SHA-256 `' + digest + '`');
     replace(/^ares-install -d myTV \.\/garage-vault-tv_[\d.]+_all\.ipk$/gm, 2, 'ares-install -d myTV ./' + name);
     replace(/^\[ipk\]: \S+$/gm, 1, '[ipk]: ' + download);
+    if (samsung) {
+        const saved = markdown.match(widgetField);
+        if (!saved) throw Error('Missing Samsung WGT release checksum');
+        replace(new RegExp(widgetField.source, 'gm'), 1, tag + ' Samsung Q60R WGT (unsigned) · SHA-256 `' + (widgetDigest || saved[1]) + '`');
+        replace(/^unzip garage-vault-tv_[\d.]+_samsung-q60r_unsigned\.wgt -d q60r-widget$/gm, 2, 'unzip ' + widget + ' -d q60r-widget');
+        replace(/^\[wgt\]: \S+$/gm, 1, '[wgt]: ' + download.slice(0, -name.length) + widget);
+    }
     return markdown;
 }
 
@@ -71,21 +83,22 @@ function comparePackages(rebuilt) {
     }
 }
 
-function verifyTag(digest, allowLaterDocs = false) {
+function verifyTag(digest, allowLaterDocs = false, widgetDigest) {
     if (git('cat-file', '-t', ref) !== 'tag') throw Error(tag + ' must be an annotated tag');
     const target = git('rev-parse', ref + '^{commit}');
     if (target !== git('rev-parse', 'HEAD')) {
         if (!allowLaterDocs) throw Error(tag + ' does not point to this commit');
         git('merge-base', '--is-ancestor', target, 'HEAD');
-        git('diff', '--quiet', target, 'HEAD', '--', 'app', 'service', relative);
+        git('diff', '--quiet', target, 'HEAD', '--', 'app', 'service', 'samsung', relative);
     }
     const notes = git('for-each-ref', '--format=%(contents)', ref);
+    if (samsung && !notes.split(/\r?\n/).includes('WGT SHA-256 ' + widgetDigest)) throw Error(tag + ' does not record the WGT SHA-256');
     if (!notes.split(/\r?\n/).includes('IPK SHA-256 ' + digest)) throw Error(tag + ' does not record the IPK SHA-256');
 }
 
-function ensureTag(notesFile, digest) {
+function ensureTag(notesFile, digest, widgetDigest) {
     if (git('branch', '--show-current') !== 'main') throw Error('Publish the release commit from main');
-    if (git('status', '--porcelain', '--untracked-files=all', '--', 'app', 'service', 'tools', 'tests', '.github', 'README.md', 'AGENTS.md', relative)) {
+    if (git('status', '--porcelain', '--untracked-files=all', '--', 'app', 'service', 'samsung', 'tools', 'tests', '.github', 'README.md', 'AGENTS.md', relative)) {
         throw Error('Commit the release changes before publishing');
     }
     git('ls-files', '--error-unmatch', relative);
@@ -93,9 +106,9 @@ function ensureTag(notesFile, digest) {
         if (!notesFile) throw Error('Pass a UTF-8 release notes file with the changes in Chinese and English');
         const notes = fs.readFileSync(path.resolve(notesFile), 'utf8').trim();
         if (!notes) throw Error('Release notes are empty');
-        execFileSync('git', ['tag', '-a', tag, '-F', '-'], { cwd: root, input: notes + '\n\nIPK SHA-256 ' + digest + '\n' });
+        execFileSync('git', ['tag', '-a', tag, '-F', '-'], { cwd: root, input: notes + '\n\nIPK SHA-256 ' + digest + '\n' + (samsung ? 'WGT SHA-256 ' + widgetDigest + '\n' : '') });
     }
-    verifyTag(digest, true);
+    verifyTag(digest, true, widgetDigest);
 }
 
 function run() {
@@ -109,14 +122,21 @@ function run() {
     }
     let markdown = fs.readFileSync(readme, 'utf8');
     if (mode === 'prepare' && hasTag()) throw Error(tag + ' already exists. Use check, or choose a new version for a new release.');
+    let widgetDigest;
     if (mode !== 'check-readme') {
         const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'garage-vault-release-'));
         try {
             execFileSync(process.execPath, [path.join(__dirname, 'package.js'), temp], { cwd: root });
+            if (samsung) {
+                execFileSync(process.execPath, [samsungBuilder, temp], {cwd: root});
+                const bytes = fs.readFileSync(path.join(temp, widget));
+                widgetDigest = sha256(bytes);
+                if (mode === 'prepare') writeFile(path.join(root, 'dist', widget), bytes);
+            }
             const rebuilt = path.join(temp, name);
             if (mode === 'prepare') {
                 const bytes = fs.readFileSync(rebuilt);
-                const updated = releaseFields(markdown, sha256(bytes));
+                const updated = releaseFields(markdown, sha256(bytes), widgetDigest);
                 writeFile(artifact, bytes);
                 if (updated !== markdown) writeFile(readme, updated);
                 markdown = updated;
@@ -128,12 +148,13 @@ function run() {
         }
     }
     const digest = sha256(fs.readFileSync(artifact));
-    if (releaseFields(markdown, digest) !== markdown) {
+    if (releaseFields(markdown, digest, widgetDigest) !== markdown) {
         throw Error('The README version, checksum, download link or installation commands differ from ' + relative);
     }
-    if (mode === 'check' && argument) verifyTag(digest);
+    if (mode === 'check' && argument) verifyTag(digest, false, widgetDigest);
     console.log(tag + '  ' + relative + '\nIPK SHA-256 ' + digest);
-    if (mode === 'tag' || mode === 'publish') ensureTag(argument, digest);
+    if (widgetDigest) console.log(widget + '\nWGT SHA-256 ' + widgetDigest);
+    if (mode === 'tag' || mode === 'publish') ensureTag(argument, digest, widgetDigest);
     if (mode === 'publish') {
         execFileSync('git', ['push', '--atomic', 'origin', 'refs/heads/main:refs/heads/main', ref + ':' + ref], { cwd: root, stdio: 'inherit' });
         console.log('Check the GitHub Actions release run and its verified download for ' + tag + '.');

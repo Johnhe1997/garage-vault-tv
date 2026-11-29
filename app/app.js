@@ -36,7 +36,6 @@
   const preferences=savedFilters && typeof savedFilters==='object' && !Array.isArray(savedFilters) ? savedFilters : {};
   const library={page:1}, search={draft:'',query:'',page:1}, live={group:''};
   const catalogs={}, sourceTotals=new Map(), feeds=new Map(), shelfCache=new Map();
-  const activeCalls=new Set();
   let unwatch=null, nearEnd=null, cleanups=[];
   let returnFocus='', catalogScroll=0, pickerAnchor=null, facetAnchor=null, facetDraft=null;
   let pointer=false, pointerX=-1, pointerY=-1, toastTimer=0;
@@ -87,19 +86,22 @@
   // ---------- The television's catalogue service ----------
   function api(method, params={}) {
     return new Promise((resolve, reject) => {
-      if(typeof WebOSServiceBridge!=='function') { reject(new Error('电视数据服务未就绪。')); return; }
-      const bridge=new WebOSServiceBridge();
-      let complete=false;
-      activeCalls.add(bridge);
-      function done(error, data) {
+      let bridge=null,complete=false;
+      function done(error,data) {
         if(complete)return;
-        complete=true;clearTimeout(timer);activeCalls.delete(bridge);
+        complete=true;clearTimeout(timer);
         if(error)reject(error); else resolve(data);
       }
       const timer=setTimeout(()=>{
         done(new Error('片源响应超时，可重试或切换片源。'));
-        try { bridge.cancel(); } catch (_) {}
+        if(bridge)try { bridge.cancel(); } catch (_) {}
       }, method==='discover' && (params.values?.['地区']==='国外' || params.values?.['类型']==='综艺') ? 55000 : 26000);
+      if(window.GarageVaultPlatform?.catalog) {
+        Promise.resolve().then(()=>window.GarageVaultPlatform.catalog(method,params)).then(data=>done(null,data),done);
+        return;
+      }
+      if(typeof WebOSServiceBridge!=='function') { done(new Error('电视数据服务未就绪。')); return; }
+      bridge=new WebOSServiceBridge();
       bridge.onservicecallback=raw=>{
         try {
           const reply=JSON.parse(raw);
@@ -1284,7 +1286,8 @@
       glide(main,0,0);focus(activeTab());return;
     }
     if(tab!=='home') {switchTab('home');focus(activeTab());return;}
-    window.close();
+    if(window.GarageVaultPlatform?.exit)window.GarageVaultPlatform.exit();
+    else window.close();
   }
   document.addEventListener('mousemove',e=>{
     // A page that scrolls beneath a resting pointer must not steal the remote's focus.
@@ -1301,7 +1304,7 @@
     if(e.isComposing || e.keyCode===229)return;
     const input=e.target instanceof HTMLInputElement;
     const code=e.keyCode || e.which;
-    if(code===461 || e.key==='Escape' || (e.key==='Backspace' && !input)) {
+    if(code===461 || code===10009 || e.key==='Escape' || (e.key==='Backspace' && !input)) {
       e.preventDefault();goBack();return;
     }
     pointer=false;

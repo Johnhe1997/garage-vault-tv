@@ -1,12 +1,14 @@
 # Garage Vault TV · 车房宝库 TV 版
 
-在 LG 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
+在 LG webOS 或三星 Q60R 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
 
-Open **Garage Vault** on your LG TV to browse films, series, variety shows and live TV with the remote. Playback runs on the native webOS media player. The on-screen interface is in Simplified Chinese.
+Open **Garage Vault** on your LG webOS or Samsung Q60R TV to browse films, series, variety shows and live TV with the remote. Playback uses the native webOS player or Samsung AVPlay. The on-screen interface is in Simplified Chinese.
 
-[简体中文](#简体中文) · [English](#english) · [下载安装包 / Download IPK][ipk] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
+[简体中文](#简体中文) · [English](#english) · [LG IPK][ipk] · [Samsung Q60R WGT][wgt] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
 
-v0.7.2 IPK · SHA-256 `2f994933acbace8ed20e2589285c6909738b55136c4c6036a57b0bffdefe82e6`
+v0.8.0 IPK · SHA-256 `099617fdc45070119b2ff61a123a770f53d55d7f8f95668f45408f3262f39a12`
+
+v0.8.0 Samsung Q60R WGT (unsigned) · SHA-256 `48f2b6f37542a2cfe80431ce10884a333e20690b91a162c7c91eaca5ec9e713e`
 
 ## 简体中文
 
@@ -17,12 +19,30 @@ v0.7.2 IPK · SHA-256 `2f994933acbace8ed20e2589285c6909738b55136c4c6036a57b0bffd
 3. 将 `myTV` 换成自己的电视名，执行安装命令。
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.7.2_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.8.0_all.ipk
 ```
 
 安装完成后，在 LG 主页找到黄色 **R★** 图标，打开 **车房宝库**。覆盖安装会沿用电视上已有的观看历史、收藏和筛选条件。
 
 侧载应用依赖有效的开发者会话。可在电视的 Developer Mode 中查看剩余时间，并在到期前点 **EXTEND** 续期。[LG 会话说明][devmode]
+
+### 安装到三星 Q60R（55 英寸）
+
+适配型号为 **QA55Q60RAJXXZ**，属于 2019 年 Q60R 系列。应用自带片库与榜单快照，在电视上直接访问片源。界面按 Chromium 63 构建，HLS 和 MP4 交给三星 AVPlay。自动选线识别片源明确标注的 AV1、杜比视界和超规格帧率。三星遥控器支持方向键、确定、返回和播放/暂停。[机型与 Tizen 版本][samsung-model] · [三星视频规格][samsung-media]
+
+1. 将电视和电脑接入同一局域网。在电视 **Apps** 页输入 **12345**，打开 **Developer Mode**，填入电脑的局域网 IPv4 地址并重启电视。
+2. 使用带 Samsung Certificate Extension 的 Tizen 开发工具连接电视。用自己的 Samsung 账号创建 TV 作者证书和 Public 分发证书，将此电视的 DUID 加入分发证书。在设备管理器为该电视执行 **Permit to install applications**。[真机连接][samsung-device] · [三星证书][samsung-cert]
+3. 下载三星版未签名 WGT，解压后用自己的证书重新打包。下面以证书配置名 `MySamsungTV` 为例。在 `sdb devices` 中查到电视的目标名称，替换 `TV_NAME`。[下载三星 WGT][wgt]
+
+```sh
+unzip garage-vault-tv_0.8.0_samsung-q60r_unsigned.wgt -d q60r-widget
+mkdir -p q60r-signed
+tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
+tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
+tizen run -p GarageVlt1.GarageVault -t TV_NAME
+```
+
+开发者可运行 `npm --prefix samsung ci`、`npm --prefix samsung test` 和 `node samsung/build.cjs` 构建同一份 WGT。硬件验证已确认 QA55Q60RAJXXZ 的系统为 Tizen 5.0。片源可用性取决于服务端和电视网络。[三星命令行说明][samsung-cli]
 
 ### 找片与播放
 
@@ -76,12 +96,30 @@ node tools/preview.js
 3. Replace `myTV` with your paired device name and run the install command.
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.7.2_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.8.0_all.ipk
 ```
 
 After installation, select the yellow **R★** icon labeled **Garage Vault** on LG Home. An in-place upgrade preserves watch history, favorites and saved filters on the TV.
 
 Sideloaded apps rely on an active Developer Mode session. Check the time remaining on the TV and select **EXTEND** before it expires. [LG session guide][devmode]
+
+### Install on a 55-inch Samsung Q60R
+
+The target is the 2019 **QA55Q60RAJXXZ**. The widget includes the catalog and fallback charts and queries providers directly from the TV. The UI targets Chromium 63. Samsung AVPlay handles HLS and MP4. Source selection checks advertised AV1, Dolby Vision and frame rates against the Q60R profile. The directional pad, OK, Return and Play/Pause work with the shared TV controls. [Model group and Tizen version][samsung-model] · [Samsung video specifications][samsung-media]
+
+1. Connect the TV and computer to the same LAN. In **Apps** on the TV, enter **12345**, enable **Developer Mode**, enter the computer’s LAN IPv4 address and restart the TV.
+2. Connect with the Tizen developer tools and Samsung Certificate Extension. Create a TV author certificate and Public distributor certificate with your Samsung account, add the TV’s DUID and select **Permit to install applications** in Device Manager. [TV connection][samsung-device] · [Samsung certificates][samsung-cert]
+3. Download and unpack the unsigned Samsung WGT, then sign it with your TV certificate profile. Replace `MySamsungTV` with the profile name and `TV_NAME` with the target name shown by `sdb devices`. [Download Samsung WGT][wgt]
+
+```sh
+unzip garage-vault-tv_0.8.0_samsung-q60r_unsigned.wgt -d q60r-widget
+mkdir -p q60r-signed
+tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
+tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
+tizen run -p GarageVlt1.GarageVault -t TV_NAME
+```
+
+To build the same WGT, run `npm --prefix samsung ci`, `npm --prefix samsung test` and `node samsung/build.cjs`. Hardware inspection identified the QA55Q60RAJXXZ as Tizen 5.0. Provider availability depends on the service and the TV’s network. [Samsung CLI reference][samsung-cli]
 
 ### Browse and play
 
@@ -145,7 +183,7 @@ You can also sync the release commit to `main` with an authorized GitHub client,
 
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
-[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.7.2/garage-vault-tv_0.7.2_all.ipk
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.8.0/garage-vault-tv_0.8.0_all.ipk
 [releases]: https://github.com/Johnhe1997/garage-vault-tv/releases
 [workflow]: https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml
 [app]: app/
@@ -175,3 +213,10 @@ The project code is licensed under the GNU Affero General Public License v3. Fil
 [sherlock]: https://commons.wikimedia.org/wiki/File:Sherlock_jr_poster.jpg
 [ghy]: https://ghyculturemedia.com/%e3%80%8a%e7%81%b5%e9%ad%82%e6%91%86%e6%b8%a1%e3%80%8b%e6%b5%ae%e7%94%9f%e6%a2%a6%e7%b3%bb%e5%88%97%e7%ac%ac%e4%b8%89%e9%83%a8%e4%bb%8a%e6%97%a5%e4%b8%8a%e7%ba%bf-%e9%95%bf%e4%bf%a1/?lang=cn
 [rockstar]: https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png
+
+[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.8.0/garage-vault-tv_0.8.0_samsung-q60r_unsigned.wgt
+[samsung-model]: https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html
+[samsung-media]: https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2019-tv-video-specifications.html
+[samsung-device]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html
+[samsung-cert]: https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode/creating-certificates.html
+[samsung-cli]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html

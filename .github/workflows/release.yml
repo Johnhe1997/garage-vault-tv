@@ -33,10 +33,14 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install Samsung build dependencies
+        run: npm --prefix samsung ci --no-audit --no-fund
+      - name: Test the packaged Samsung widget and AVPlay
+        run: npm --prefix samsung test
       - name: Run offline regressions
         run: node --test tests/*.test.cjs
-      - name: Check both README install commands and the IPK checksum
-        run: node tools/release.js check-readme
+      - name: Rebuild both TV packages and check README checksums
+        run: node tools/release.js check
       - name: Check the requested release on main
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         env:
@@ -74,10 +78,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
-        if: github.ref == 'refs/heads/main'
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install Samsung build dependencies
+        run: npm --prefix samsung ci --no-audit --no-fund
       - name: Create or verify the requested annotated tag
         if: github.ref == 'refs/heads/main'
         env:
@@ -92,7 +97,7 @@ jobs:
           printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/release-notes.md"
           node tools/release.js tag "$RUNNER_TEMP/release-notes.md"
           git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG:refs/tags/$TAG"
-      - name: Publish the checked IPK and verify the downloaded bytes
+      - name: Publish the IPK and unsigned WGT and verify downloaded bytes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
