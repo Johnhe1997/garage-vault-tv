@@ -57,14 +57,46 @@
       "url": "http://api.ffzyapi.com/api.php/provide/vod/"
     },
     {
-      "id": "git_ikun",
-      "name": "iKun",
-      "url": "https://ikunzyapi.com/api.php/provide/vod"
+      "id": "xigua",
+      "name": "西瓜",
+      "url": "https://caiji.xgzyapi.com/api.php/provide/vod"
+    },
+    {
+      "id": "archive_chinese_films",
+      "name": "华语经典电影",
+      "collection": "feature_films",
+      "years": [
+        1933,
+        1948
+      ],
+      "films": {
+        "street_angel": "马路天使",
+        "spring_in_a_small_town": "小城之春",
+        "thegoddess": "神女",
+        "song_of_the_fishermen": "渔光曲",
+        "princess_iron_fan": "铁扇公主",
+        "song_at_midnight": "夜半歌声",
+        "shizijietou": "十字街头",
+        "the_big_road": "大路",
+        "ScenesOfCityLife-dushifengguang": "都市风光",
+        "childrenoftroubledtimes": "风云儿女",
+        "queenofsports": "体育皇后",
+        "chinesedaybreak": "天明"
+      }
+    },
+    {
+      "id": "loc_screening_room",
+      "name": "美国国会图书馆放映厅选片",
+      "provider": "loc"
     },
     {
       "id": "archive_classics",
       "name": "经典电影档案",
-      "collection": "feature_films"
+      "collection": "feature_films",
+      "years": [
+        1890,
+        1929
+      ]
     },
     {
       "id": "archive_prelinger",

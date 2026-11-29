@@ -153,7 +153,8 @@ public class TvSmokeTest {
     @Test public void remoteAndCatalog() throws Exception {
         // Home moves focus to the featured film once the initial catalog arrives.
         waitFor("!!document.querySelector('[data-key=hero-play]')");
-        assertEquals("15", js("GarageVaultPlatform.catalog('sources',{}).sites.length"));
+        assertEquals("true", js("(() => {const ids=GarageVaultPlatform.catalog('sources',{}).sites.map(s=>s.id);"
+            + "return ids.includes('xigua') && ids.includes('archive_chinese_films') && ids.includes('loc_screening_room') && !ids.includes('git_ikun')})()"));
         js("document.querySelector('[data-tab=home]').focus()");
         device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
         waitFor("document.activeElement.dataset.tab === 'movie'");
@@ -371,6 +372,75 @@ public class TvSmokeTest {
             device.sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE);
             waitFor("GarageVaultPlayer.state().phase === 'paused'");
             device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            waitFor("!GarageVaultPlayer.isOpen()");
+        }
+    }
+
+    @Test public void retiredSourceResumesOnTheMatchingEpisode() throws Exception {
+        String stage = InstrumentationRegistry.getArguments().getString("retiredStage", "test");
+        try (InputStream fixture = device.getContext().getAssets().open("retired-source.js")) {
+            js(new Buffer().readFrom(fixture).readUtf8());
+        }
+        if (!"verify".equals(stage)) js("retiredTest.seed()");
+        assertEquals("true", js("retiredTest.stored()"));
+        if ("save".equals(stage)) {
+            device.runOnMainSync(() -> activity.moveTaskToBack(true));
+            SystemClock.sleep(6000);
+            return;
+        }
+        try {
+            js("retiredTest.connect();document.querySelector('[data-tab=mine]').click()");
+            String history = "document.querySelector('[data-key=history-git_ikun-9876]')";
+            waitFor("!!" + history);
+            js(history + ".focus()");
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            String play = "document.querySelector('[data-key=play]')";
+            waitFor("!!" + play + " && " + play + ".textContent.includes('继续播放')");
+            assertEquals("true", js("document.querySelector('[data-key=favorite]').getAttribute('aria-pressed')==='true'"));
+            assertEquals("false", js("!!document.querySelector('[data-key^=provider-git_ikun]')"));
+            js(play + ".focus()");
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            waitFor("retiredTest.opened && retiredTest.updated()");
+            assertEquals("[]", js("retiredTest.retiredCalls"));
+        } finally {
+            js("retiredTest.clean()");
+            device.runOnMainSync(() -> activity.moveTaskToBack(true));
+            SystemClock.sleep(6000);
+        }
+    }
+
+    @Test public void playsOnlineCatalogSelections() throws Exception {
+        String group = InstrumentationRegistry.getArguments().getString("online", "");
+        String[][] films;
+        switch (group) {
+            case "selections": films = new String[][]{{"马路天使","archive_chinese_films"},{"火车大劫案","loc_screening_room"}}; break;
+            case "reported": films = new String[][]{{"哪吒之魔童闹海","danbo_resource_32"},{"流浪地球2","danbo_resource_32"}}; break;
+            case "xigua": films = new String[][]{{"哪吒之魔童闹海","xigua"},{"我和妈妈的长征","xigua"}}; break;
+            case "fallback": films = new String[][]{{"流浪地球2","xigua","danbo_resource_32"}}; break;
+            default: org.junit.Assume.assumeTrue("Requires an online sample group", false); return;
+        }
+        for (String[] selection : films) {
+            js("window.onlineError='';window.primaryLines=0;window.primaryFailed=false;(async () => {"
+                + "const catalog=GarageVaultPlatform.catalog, [query,...sources]=" + new org.json.JSONArray(java.util.Arrays.asList(selection)) + ";"
+                + "const urls=[];for(const source of sources){"
+                + "const page=await catalog('sourcePage',{source,query});"
+                + "const film=page.items.find(m=>m.title===query && m.playable && m.family!=='解说');"
+                + "const result=await catalog('streamQuality',{source,id:film.id});"
+                + "const lines=result.items.filter(l=>!l.unsupported).sort((a,b)=>b.rank.localeCompare(a.rank));"
+                + "if(!urls.length){window.primaryFailed=lines.every(l=>l.failed);window.primaryLines=lines.length;}"
+                + "urls.push(...lines.map(l=>l.url));}"
+                + "GarageVaultPlayer.open({title:query,urls});})().catch(e=>window.onlineError=String(e))");
+            String video = "document.getElementById('video')";
+            waitFor("!!window.onlineError || (GarageVaultPlayer.state().phase==='playing' && " + video + ".currentTime>2)");
+            assertEquals("true", js("window.onlineError.length===0"));
+            assertEquals("true", js(video + ".videoWidth>0"));
+            js(video + ".currentTime=178");
+            waitFor("GarageVaultPlayer.state().phase==='playing' && " + video + ".currentTime>181 && " + video + ".videoWidth>0");
+            if ("fallback".equals(group)) {
+                android.util.Log.i("GarageVaultOnline", selection[0] + " " + js("({primaryFailed,primaryLines,index:GarageVaultPlayer.state().index})"));
+                assertEquals("true", js("!primaryFailed || GarageVaultPlayer.state().index>=primaryLines"));
+            }
+            js("GarageVaultPlayer.close()");
             waitFor("!GarageVaultPlayer.isOpen()");
         }
     }

@@ -37,7 +37,8 @@ test('the packaged Q60R entry starts without Luna or newer browser built-ins', a
     assert.ok(w.document.querySelector('[data-tab="home"]').hasAttribute('aria-current'));
     assert.equal(w.document.activeElement.dataset.key, 'hero-play');
     assert.ok(w.document.querySelector('.shelf .row .card'));
-    assert.equal((await w.GarageVaultPlatform.catalog('sources', {})).sites.length, 15);
+    const sources = (await w.GarageVaultPlatform.catalog('sources', {})).sites;
+    assert.deepEqual(Array.from(sources, site => site.id), require('../../service/sources.json').sites.map(site => site.id));
     assert.throws(() => w.GarageVaultPlatform.catalog('constructor', {}));
     w.document.querySelector('[data-tab="mine"]').click();
     assert.equal(w.document.querySelector('[data-tab="mine"]').hasAttribute('aria-current'), true);

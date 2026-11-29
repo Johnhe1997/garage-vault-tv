@@ -5,9 +5,9 @@ const {sites, live} = require('./sources.json');
 const {positive, publicHttp, readDocument, cleanText, cached} = require('./catalog-net');
 const discovery = require('./discovery');
 const archive=require('./archive');
-const blender=require('./blender');
+const adapters={blender:require('./blender'),loc:require('./loc')};
 const quality=require('./quality');
-function provider(site) {return site.collection ? archive : site.provider==='blender' ? blender : null;}
+function provider(site) {return site.collection ? archive : adapters[site.provider];}
 const {family, areaMatches, yearMatches} = require('./catalog-types');
 
 function findSource(list, id) {

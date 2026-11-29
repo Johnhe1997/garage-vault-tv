@@ -49,6 +49,7 @@
   }
   function store(key, value) { try { localStorage.setItem('danbo.'+key, JSON.stringify(value)); } catch (_) {} }
   function validSaved(r) {return !!(r && typeof r.source==='string' && r.movie?.id && typeof r.movie.title==='string');}
+  function activeSource(id) {return registry.sites.some(s=>s.id===id);}
   function sameSaved(source,movie,r) {return Library.sameWork(source,movie,r.source,r.movie);}
   function historyItems() {
     const records=readSaved('history',[]);
@@ -60,7 +61,10 @@
   }
   function unfinished(r) {return !r.ended && r.position>5 && (!r.duration || r.position+10<r.duration);}
   function record(source, movie, episode, track, position, duration, ended, edition) {
-    const rest=historyItems().filter(r=>r.source!==source || r.movie.id!==movie.id);
+    const rest=historyItems().filter(r=>{
+      if(r.source===source && String(r.movie.id)===String(movie.id))return false;
+      return activeSource(r.source) || !!r.edition || !!edition || !sameSaved(source,movie,r);
+    });
     const {id,title,picture,still,year,kind,remark,area,subject,family}=movie;
     rest.unshift({source,movie:{id,title,picture,still,year,kind,remark,area,subject,family},episode,track,position,duration,ended,...(edition?{edition}:{})});
     store('history',rest.slice(0,60));
@@ -325,10 +329,11 @@
   function artwork(movie,source) {
     const art=el('span','art'), placeholder=el('span','fallback',movie.title), img=el('img','poster');
     art.setAttribute('aria-hidden','true');img.alt='';img.decoding='async';art.append(placeholder,img);
+    const discovery=source===discoverySource, retired=!discovery && !activeSource(source);
+    if(retired)movie={...movie,picture:'',pictures:[],still:''};
     const feature={movie,source,img};features.set(art,feature);
-    const discovery=source===discoverySource;
     img.onload=()=>backdrop.poster(feature);
-    Posters.attach(art,img,movie,discovery?site:source,discovery,api);
+    Posters.attach(art,img,movie,discovery || retired ? site : source,discovery,api);
     return art;
   }
   function card(movie,source,options={}) {
@@ -745,8 +750,7 @@
     const term=isSearch ? search.query : '', key=JSON.stringify([term,filters]);
     if(!catalogs[mode] || catalogs[mode].key!==key) {
       catalogs[mode]?.session.stop();
-      const preferred=[site,...registry.sites.filter(s=>s.id.startsWith('git_')).map(s=>s.id)];
-      const ordered=[...new Set([...preferred,...registry.sites.map(s=>s.id)])].map(id=>registry.sites.find(s=>s.id===id));
+      const ordered=[...registry.sites].sort((a,b)=>Number(b.id===site)-Number(a.id===site));
       catalogs[mode]={key,session:Library.library(ordered,term,filters,api)};
       region.page=1;
     }
@@ -958,6 +962,7 @@
   }
   function editionKey(source,id) {return source+'/'+id;}
   function addEdition(view,source,id,title) {
+    if(!activeSource(source))return;
     const key=editionKey(source,id);
     if(!view.choices.has(key) && !view.blocked.has(key)) {
       const choice={source,id,title};view.choices.set(key,choice);view.quality.add(key,choice);
@@ -1048,23 +1053,29 @@
       if(detailView!==view || view.serial!==sequence)return;
       const playable=data.tracks.filter(t=>t.episodes.length);
       if(!playable.length) {view.blocked.add(key);throw Error('这份节目资料没有播放线路。');}
-      view.data={...data,tracks:playable};view.playSource=choice.source;view.loading=false;
+      view.data={...data,tracks:playable};view.playSource=choice.source;
       const previous=historyItems().find(r=>r.source===choice.source && String(r.movie.id)===String(data.id) && !r.ended);
       if(view.quality.episode===undefined) {
         view.firstEpisode=view.resume?.episode || playable[0].episodes[0].label;
         view.quality.forEpisode(view.firstEpisode);
       }
+      const retiredResume=view.resume && !activeSource(view.resume.source);
+      if(retiredResume && !playable.some(t=>t.episodes.some(e=>e.label===view.resume.episode))) {
+        await view.quality.wait(5500,key);
+        if(detailView!==view || view.serial!==sequence)return;
+      }
+      view.loading=false;
       const best=resumeLines(view,view.quality.ranked(key)).find(l=>l.key===key && !l.failed && !l.unsupported);
       view.trackIndex=best?best.track:Math.max(0,previous?playable.findIndex(t=>t.name===previous.track):0);
       const savedEpisode=best?best.episode:previous ? playable[view.trackIndex].episodes.findIndex(e=>e.label===previous.episode) : -1;
       view.episodePage=Math.floor(Math.max(0,savedEpisode)/episodesPerPage);
-      renderPlayback(view);
+      const canResume=renderPlayback(view);
       fillProviders(view);
       if(!manual && (canRestore(view.back) || keepPlay && canRestore(oldFocus)))focus(focusKey('play'),true);
       if(view.autoplay) {
         view.autoplay=false;
         const start=focusKey('play');
-        if(start)start.click();
+        if(start && (!retiredResume || canResume))start.click();
       }
       refreshQuality(view);
     } catch(e) {
@@ -1125,7 +1136,7 @@
     view.providers.append(el('h2','','片源'),view.list,view.retry);
     page.append(view.playback,view.providers);
     paintMeta(view);
-    const resume=historyItems().find(r=>unfinished(r) && registry.sites.some(s=>s.id===r.source) && sameSaved(view.source,m,r));
+    const resume=historyItems().find(r=>unfinished(r) && sameSaved(view.source,m,r));
     view.resume=resume;
     if(resume)addEdition(view,resume.source,resume.movie.id,m.title);
     if(!isDiscovery) {
@@ -1134,7 +1145,7 @@
     }
     fillProviders(view);focus(view.back,true);
     if(view.choices.size)selectEdition(view,view.choices.keys().next().value);
-    const preferred=new Set([view.source,site,...registry.sites.filter(s=>s.id.startsWith('git_')).map(s=>s.id)]);
+    const preferred=new Set([view.source,site]);
     for(const origin of registry.sites)if(origin.searchable===false)view.checked.add(origin.id);
     fillProviders(view);
     const order=registry.sites.filter(s=>s.searchable!==false).sort((a,b)=>Number(preferred.has(b.id))-Number(preferred.has(a.id)));
@@ -1285,6 +1296,7 @@
     }
     paintMeta(view);
     if(refocus)focus(focusKey(refocus),true);
+    return resume;
   }
 
   // ---------- Remote control ----------
@@ -1351,7 +1363,7 @@
       if(token!==version)return;
       registry=config;sections=discovery.sections;
       const savedSite=readSaved('source',''), savedLive=readSaved('live','');
-      site=registry.sites.some(s=>s.id===savedSite) ? savedSite : registry.defaultSource;
+      site=activeSource(savedSite) ? savedSite : registry.defaultSource;
       liveSite=registry.live.some(s=>s.id===savedLive) ? savedLive : registry.live[0].id;
       focus(activeTab());
       draw({boot:!booted});booted=true;
