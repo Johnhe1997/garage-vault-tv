@@ -18,13 +18,13 @@ Garage Vault TV is a Simplified Chinese app for browsing films, series and live 
 <details>
 <summary>安装包校验值 / SHA-256 checksums</summary>
 
-v0.10.2 TCL 65A400 Pro APK · SHA-256 `ade32b9afa39b5919860b2604f4e9826f4fde7bec247dede9ef96e737c3b98a8`
+v0.10.2 TCL 65A400 Pro APK · SHA-256 `1ee7928b1a10fb501120476b4c7fca5e023ae7b2fd5e49270248c76aa1017bb2`
 
-v0.10.2 Z7X APK · SHA-256 `25baedd9848b0eb3723913397794238b8f6e05e02dd8cfea2421df0517c6d14c`
+v0.10.2 Z7X APK · SHA-256 `fae886cf1a339d3a45f174af1d3fc95b2a3d02ce6cdefcdbbbe1f4da20459b4a`
 
-v0.10.2 IPK · SHA-256 `1ec91dd7ace9c3a07e17464d063740c99036a8ecb64a73766bb1bcb4e114a639`
+v0.10.2 IPK · SHA-256 `58ef4e43b9108e9e6a5a649aa5ad117623f29f4f48c7e84b022f54206a91131a`
 
-v0.10.2 Samsung Q60R WGT (unsigned) · SHA-256 `ed1531d2c48b66d5e22255b2c3ac61829cdc5c91dd4f0a8bdaf6de19a2fa0fb5`
+v0.10.2 Samsung Q60R WGT (unsigned) · SHA-256 `d703dcfb0fda4657febc3af001b101db594b8a0575ed684291329b01d026ae1a`
 
 </details>
 
@@ -34,7 +34,7 @@ v0.10.2 Samsung Q60R WGT (unsigned) · SHA-256 `ed1531d2c48b66d5e22255b2c3ac6182
 
 - 在「片库」按类别、题材、地区和年份筛选，也可以直接搜索片名。应用配置了 15 个点播目录和两份直播频道表，包括 Blender 开放电影和 Internet Archive 馆藏。实时目录和播放需要联网，部分渠道仅支持按分类浏览。[片源清单][sources]
 - 在首页打开「继续观看」即可续播。同一集有多条线路时，应用优先选择设备可解码的高清线路，也可以在「片源」里手动换线并保留进度。TCL 版将完整 HLS 主清单交给 Media3，根据实际解码能力和带宽选档，最高 2160p。极米版优先匹配 1080p。
-- 三星 Q60R 的「自适应优先」会先尝试有多档码率的兼容 HLS，让 AVPlay 从低码率起播。只有固定线路可用时，默认优先选 1080p 及以下。遇到持续停顿，有更低码率的同版片源时会保留进度换线。详情页仍可手选 4K，直播时可用遥控器的频道加减键换台。[Q60R 真机记录](releases/v0.10.2.md)
+- 三星 Q60R 的「自适应优先」会先尝试有多档码率的兼容 HLS，让 AVPlay 从低码率起播。只有固定线路可用时，默认优先选 1080p 及以下。遇到持续停顿，有更低码率的同版片源时会保留进度换线。详情页仍可手选 4K，直播时可用遥控器的频道加减键换台。如果频道迟迟没有起播，应用会尝试同一频道的备用地址。[Q60R 真机记录](releases/v0.10.2.md)
 - 播放时按确定键暂停或继续，按左右键快退或快进 10 秒，长按可加到 30 或 60 秒。按返回键先收起控制栏，再退出播放。长剧每 48 集分一组，可选音轨和字幕取决于片源。下一集开始前有 8 秒可取消的倒计时。
 
 TCL 65A400 Pro 的遥控器可用方向环、确定和返回操作。播放时，左右键合并连续跳转，到可解码的邻近关键帧恢复画面。播放点播影片时，如果一条线路只有音轨，应用会尝试下一条可用线路。详情页的横图随片名滚动，竖版海报保留原比例，文字和按钮留出电视安全边距。[TCL A400 Pro 操作手册，第 6 页][tcl-manual] · [Google TV 播放指南][tv-playback] · [电视布局指南][tv-layout]
@@ -83,7 +83,7 @@ adb install -r ./garage-vault-tv_0.10.2_z7x.apk
 
 - Browse 15 on-demand catalogs, including Blender Open Movies and Internet Archive collections. Filter by category, genre, region and year, or search by title. Some catalogs only support category browsing. The Live tab has two channel lists. Online catalogs and streams need an internet connection. [Source configuration][sources]
 - Select **继续观看** (Continue Watching) on Home to resume. For each episode the app prefers the highest known resolution the device can decode. Choose **片源** (Source) to switch manually and keep your position. The TCL build passes HLS master playlists to Media3 for adaptive playback up to 2160p, subject to decoder support and bandwidth. The Z7X build targets 1080p. The native player selects the bitrate on adaptive streams with separate audio.
-- On the Samsung Q60R, **自适应优先** (Prefer adaptive playback) gives AVPlay a compatible multirate HLS playlist and starts at a low bitrate. For fixed streams the TV prefers renditions up to 1080p. If playback stalls and a lower-bitrate copy of the same edition is available, the app switches while preserving your position. You can select 4K on the title page and use the channel rocker to change live channels. [Q60R hardware results](releases/v0.10.2.md)
+- On the Samsung Q60R, **自适应优先** (Prefer adaptive playback) gives AVPlay a compatible multirate HLS playlist and starts at a low bitrate. For fixed streams the TV prefers renditions up to 1080p. If playback stalls and a lower-bitrate copy of the same edition is available, the app switches while preserving your position. You can select 4K on the title page and use the channel rocker to change live channels. When a channel stalls at startup, the player tries another address for that channel. [Q60R hardware results](releases/v0.10.2.md)
 - Press OK to pause or play. Left and right seek in 10-second steps, increasing to 30 or 60 seconds when held. Back closes the controls, then exits playback. The episode picker groups long series in sets of 48. Audio and subtitle choices depend on the stream. You can cancel the eight-second countdown before the next episode.
 
 On the TCL 65A400 Pro, use the directional pad, OK and Back. During playback, repeated left or right presses commit one seek near a decodable keyframe. An on-demand line with only an audio track gives way to the next available line. Each title’s landscape backdrop scrolls with its banner. Portrait artwork keeps its proportions and controls stay inside the TV safe area. [TCL A400 Pro operation manual, p. 6][tcl-manual] · [Google TV playback][tv-playback] · [TV layout][tv-layout]

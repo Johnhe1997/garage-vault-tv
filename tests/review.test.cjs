@@ -487,6 +487,17 @@ test('a live channel fails over to its other addresses and steps between channel
     assert(p.handleKey({keyCode:417}));assert.equal(v.currentTime,0);p.close();
 });
 
+test('a Q60R live mirror gets a full retry if no faster address starts',async()=>{
+    const {player:p,video:v,advance}=player({GarageVaultPlatform:{liveMirrorWaitMs:9000}});
+    p.open({live:true,urls:['https://example.org/slow.m3u8','https://example.org/other.m3u8']});
+    advance(8999);assert.equal(p.state().index,0);
+    advance(1);await Promise.resolve();assert.equal(p.state().index,1);
+    v.events.error();await Promise.resolve();assert.equal(p.state().index,0);
+    advance(15000);assert.equal(p.state().phase,'connecting');
+    v.events.loadedmetadata();v.events.playing();v.currentTime=2;v.events.timeupdate();
+    assert.equal(p.state().phase,'playing');p.close();
+});
+
 test('metadata and repeated waiting events cannot postpone failover or recycle stalled lines',async()=>{
     const {player:p,video:v,advance}=player();
     p.open({urls:['https://example.org/a.mp4','https://example.org/b.mp4']});

@@ -17,6 +17,7 @@ const tv = window.tizen;
 
 window.GarageVaultPlatform = {
     adaptivePlayback: true,
+    liveMirrorWaitMs: 9000,
     catalog(method, params) {
         if (!Object.prototype.hasOwnProperty.call(catalog, method)) throw Error('没有这个方法。');
         return catalog[method](method === 'streamQuality' ? {...params, profile: 'samsung-q60r'} : params);

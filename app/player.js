@@ -24,6 +24,8 @@ window.GarageVaultPlayer = (() => {
   let pendingSeek=null,seekOrigin=0,burst=0,lastNudge=0,panelAnchor=null,reconnects=0;
   const attempted=new Set(),plainTried=new Set();
   let reduceBitrateOnStall=false,lowerRateLine=-1;
+  const deferredLiveLines=new Set();
+  let liveMirrorWaitMs=0;
 
   if(UI && toggle.prepend)toggle.prepend(UI.icon('play','when-paused'),UI.icon('pause','when-playing'));
 
@@ -222,6 +224,13 @@ window.GarageVaultPlayer = (() => {
       later(()=>{index=candidate;loadLine(offset);});
       return;
     }
+    // Give slow live mirrors their full startup window if the alternatives failed.
+    if(deferredLiveLines.size) {
+      const next=deferredLiveLines.values().next().value;
+      deferredLiveLines.delete(next);
+      later(()=>{index=next;loadLine(0);});
+      return;
+    }
     // The decoder can still be buffering after the last progress timeout.
     // Keep the retry position and release the connection when the error is shown.
     lastPosition=offset;ready=false;
@@ -233,9 +242,12 @@ window.GarageVaultPlayer = (() => {
   function watchProgress() {
     stopWatching();
     const ticket=generation;
+    const tryOtherLiveLine=liveMirrorWaitMs>0 && !progressed && attempted.size<current.urls.length;
+    const timeout=tryOtherLiveLine ? liveMirrorWaitMs : lowerRateLine>=0 ? (progressed?6000:12000) : (progressed?22000:25000);
     watchTimer=setTimeout(()=>{
       watchTimer=0;
       if(!current || ticket!==generation || failed || phase==='paused' || video.ended || document.hidden)return;
+      if(tryOtherLiveLine)deferredLiveLines.add(index);
       if(lowerRateLine>=0) {
         const offset=position();
         save(true);index=lowerRateLine;loadLine(offset);return;
@@ -244,7 +256,7 @@ window.GarageVaultPlayer = (() => {
         reconnects++;loadLine(position(),plainTried.has(index));return;
       }
       failure();
-    },lowerRateLine>=0 ? (progressed?6000:12000) : (progressed?22000:25000));
+    },timeout);
   }
 
   // ---- Seeking ----
@@ -291,6 +303,7 @@ window.GarageVaultPlayer = (() => {
   function switchLine(next) {
     if(!current || !current.urls[next])return;
     reduceBitrateOnStall=false;
+    liveMirrorWaitMs=0;deferredLiveLines.clear();
     if(next===index) {
       lowerRateLine=-1;
       if(watchTimer)watchProgress();
@@ -423,6 +436,7 @@ window.GarageVaultPlayer = (() => {
     stopTimers();hideUpNext();closePanel(true);
     current=item;held=null;index=0;lastSave=0;reconnects=0;attempted.clear();plainTried.clear();
     reduceBitrateOnStall=!!item.reduceBitrateOnStall && !item.live;
+    deferredLiveLines.clear();liveMirrorWaitMs=item.live ? window.GarageVaultPlatform?.liveMirrorWaitMs || 0 : 0;
     layer.hidden=false;
     layer.classList.toggle('live',!!item.live);
     $('player-title').textContent=item.title;
@@ -554,7 +568,7 @@ window.GarageVaultPlayer = (() => {
           verdictDue=false;progressed=true;
         }
         stableSeconds+=Math.min(delta,1);
-        if(stableSeconds>=8) {attempted.clear();attempted.add(index);reconnects=0;stableSeconds=0;}
+        if(stableSeconds>=8) {attempted.clear();attempted.add(index);deferredLiveLines.clear();reconnects=0;stableSeconds=0;}
         watchProgress();
         if(phase==='buffering')setPhase('playing','');
       }
