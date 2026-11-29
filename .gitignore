@@ -14,4 +14,4 @@ novacom-devices.json
 
 *.ipk
 /dist/*
-!/dist/com.local.danbotv_[0-9]*.[0-9]*.[0-9]*_all.ipk
+!/dist/garage-vault-tv_[0-9]*.[0-9]*.[0-9]*_all.ipk

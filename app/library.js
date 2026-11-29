@@ -1,5 +1,5 @@
 'use strict';
-window.DanboLibrary = (() => {
+window.GarageVaultLibrary = (() => {
   const pageSize=25;
   const currentYear=new Date().getFullYear();
   const years=Array.from({length:currentYear-2019},(_,i)=>String(currentYear-i));

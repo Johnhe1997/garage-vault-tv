@@ -3,7 +3,7 @@
 // address to the hardware decoders, which is the route that keeps 4K, HDR, Dolby Vision and
 // surround sound intact on a webOS set. This file tunes how that pipeline is asked to start,
 // watches it for stalls, and draws the on-screen controls.
-window.DanboPlayer = (() => {
+window.GarageVaultPlayer = (() => {
   const $ = id => document.getElementById(id);
   const layer=$('player'), video=$('video'), controls=$('player-controls');
   const toggle=$('play-toggle'), playLabel=$('play-label'), scrubber=$('scrubber'), status=$('player-status');
@@ -11,7 +11,7 @@ window.DanboPlayer = (() => {
   const audioButton=$('audio-open'), subsButton=$('subs-open'), restartButton=$('restart'), back=$('leave-player');
   const panel=$('player-panel'), panelList=$('panel-list'), upNext=$('up-next'), upNextPlay=$('up-next-play'), flashNode=$('player-flash');
   const played=$('bar-played'), loaded=$('bar-buffer'), thumb=$('bar-thumb');
-  const UI=window.DanboUI;
+  const UI=window.GarageVaultUI;
   const onTelevision=!!(window.PalmSystem || window.webOSSystem) ||
     typeof navigator!=='undefined' && /Web0S|webOS/i.test(navigator.userAgent || '');
   const encode=typeof escape==='function' ? escape : encodeURIComponent;

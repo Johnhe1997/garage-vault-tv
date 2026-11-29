@@ -1,6 +1,6 @@
 'use strict';
 // Only the selection that still owns the background can publish an image.
-window.DanboBackdrop=function(stage,lookup) {
+window.GarageVaultBackdrop=function(stage,lookup) {
   const bundled=new Set(['36847425','37018308','38535156','38535157','37168181']);
   const cache=new Map();
   let selected=null,timer=0,lookupInFlight=null;

@@ -4,24 +4,23 @@
 
 Browse films, series, variety shows and live TV with an LG remote. Playback runs on the TV’s native webOS media player. The on-screen interface is in Simplified Chinese.
 
-[简体中文](#简体中文) · [English](#english) · [下载 v0.7.0 / Download IPK][ipk] · [来源 / Credits](#credits)
+[简体中文](#简体中文) · [English](#english) · [下载 v0.7.1 / Download IPK][ipk] · [来源 / Credits](#credits)
 
-v0.7.0 IPK · SHA-256 `283409cee43a0eb351503f7273d5003c8411cf89057b7e731b4610817c3c9bc5`
+v0.7.1 IPK · SHA-256 `e5491e4e10cde11c19c99078b2dc5e2366e968f6e0b5f4af3afac892eb71ebd3`
 
 ## 简体中文
 
 ### 安装到 LG 电视
 
 1. 在电视和电脑上完成开发者模式配对。两台设备接入同一网络，在电视的 **Developer Mode** 中启用开发者模式，重启后打开 **Key Server**。电脑使用 LG webOS CLI。下文以 `myTV` 为已配对的电视名。[LG 官方配对指南][devmode]
-2. 下载 v0.7.0 安装包，在下载目录打开终端。如果已克隆仓库，先进入 `dist/`。[下载 IPK][ipk] · [历史安装包][dist]
-3. 将 `myTV` 换成自己的电视名，执行以下命令。
+2. 下载 v0.7.1 安装包，在下载目录打开终端。如果已克隆仓库，先进入 `dist/`。[下载 IPK][ipk]
+3. 将 `myTV` 换成自己的电视名，执行安装命令。
 
 ```sh
-ares-install -d myTV ./com.local.danbotv_0.7.0_all.ipk
-ares-launch -d myTV com.local.danbotv
+ares-install -d myTV ./garage-vault-tv_0.7.1_all.ipk
 ```
 
-在 LG 应用列表中找 **蛋蛋不语 TV**，这是 v0.7.0 安装包登记的名称。打开后，首页左上角显示 **车房宝库**。从旧版覆盖安装时，同一应用 ID `com.local.danbotv` 会沿用原有的观看历史、收藏和筛选条件。
+安装完成后，从 LG 主页打开 **车房宝库 TV 版**。覆盖安装会沿用电视上已有的观看历史、收藏和筛选条件。
 
 侧载应用依赖有效的开发者会话。可在电视的 Developer Mode 中查看剩余时间，并在到期前点 **EXTEND** 续期。[LG 会话说明][devmode]
 
@@ -48,7 +47,6 @@ ares-launch -d myTV com.local.danbotv
 | --- | --- |
 | 测试设备 | LG OLED48C2PCA（C2），开发者模式安装。应用界面分辨率为 1920 × 1080，视频由电视单独解码。其他型号的兼容性有待实机验证。 |
 | 播放与续播 | C2 播放 Blender 的《Charge》时画面为 3840 × 1608，从约 32 秒处续播并切到 1720 × 720 后，进度继续前移。《福尔摩斯二世》自动选中 1920 × 1080 线路。自适应 HLS 标成「管线输出」的数值可能包含电视缩放。 |
-| 遥控响应 | v0.7.0 与上一版对比，同样的 102 次方向键操作中，按键处理耗时中位数从 5.6 ms 降到 2.1 ms，帧间隔的第 95 百分位从 66.7 ms 降到 33.4 ms。[真机审计记录][audit] · [版本标签][tags] |
 
 ### 本地开发
 
@@ -66,15 +64,14 @@ node tools/preview.js
 ### Install on an LG TV
 
 1. Connect the TV and computer to the same network. Enable **Developer Mode** on the TV, restart it, then enable **Key Server** and pair the TV with the LG webOS CLI. The commands below use `myTV` as the device name. [LG pairing guide][devmode]
-2. Download the v0.7.0 package and open a terminal in the download directory. From a local checkout, use the `dist/` directory. [Download the IPK][ipk] · [Previous packages][dist]
-3. Replace `myTV` with your paired device name and run these commands.
+2. Download the v0.7.1 package and open a terminal in the download directory. From a local checkout, use the `dist/` directory. [Download the IPK][ipk]
+3. Replace `myTV` with your paired device name and run the install command.
 
 ```sh
-ares-install -d myTV ./com.local.danbotv_0.7.0_all.ipk
-ares-launch -d myTV com.local.danbotv
+ares-install -d myTV ./garage-vault-tv_0.7.1_all.ipk
 ```
 
-Look for **蛋蛋不语 TV** in the LG launcher. That is the launcher title embedded in v0.7.0. The app opens to **车房宝库** (Garage Vault). Installing over an earlier version keeps the same app ID, `com.local.danbotv`, along with watch history, favorites and saved filters.
+After installation, open **Garage Vault TV** from LG Home. An in-place upgrade preserves watch history, favorites and saved filters on the TV.
 
 Sideloaded apps rely on an active Developer Mode session. Check the time remaining on the TV and select **EXTEND** before it expires. [LG session guide][devmode]
 
@@ -101,7 +98,6 @@ The player uses LG’s `mediaOption` to set an adaptive video resolution limit a
 | --- | --- |
 | Device | LG OLED48C2PCA (C2) in Developer Mode. The interface renders at 1920 × 1080. The TV decodes video on a separate native playback surface. Device testing to date covers this model. |
 | Playback and resume | Blender’s *Charge* played at 3840 × 1608. Playback resumed around 32 seconds and continued after a switch to 1720 × 720. Automatic selection played *Sherlock Jr.* at 1920 × 1080. On adaptive HLS, the **管线输出** (pipeline output) reading can include scaling. |
-| Navigation | Across the same 102 directional inputs, median key-handling time fell from 5.6 ms to 2.1 ms in v0.7.0. The 95th-percentile frame interval fell from 66.7 ms to 33.4 ms. [Hardware audit, in Chinese][audit] · [Version tags][tags] |
 
 ### Local development
 
@@ -118,7 +114,7 @@ Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 ch
 
 | 中文用途 | How the source is used | 来源 / Source |
 | --- | --- | --- |
-| Android 上游项目与应用启动图标。webOS 版单独实现电视界面、目录服务和播放控制。 | DanboTV is the upstream Android project and the source of the launcher icon. The TV interface, catalog service and playback controls are implemented for webOS in this repository. | [z234009184/DanboTV at `41b6481`][upstream] |
+| Android 参考实现与应用启动图标。电视界面、目录服务及播放控制由本项目为 webOS 实现。 | The Android reference project supplies the launcher icon. This repository implements the webOS interface, catalog service and playback controls. | [Android 源码 / Upstream at `41b6481`][upstream] |
 | 豆瓣筛选项来自发布者配置中的 `csp_Douban`。片单使用豆瓣条目与带日期的榜单归档，包内附有备用快照。 | Filter names and values come from the publisher’s `csp_Douban` configuration. Douban supplies title metadata. The rankings archive supplies dated lists, also bundled as a fallback. | [发布者配置 / Publisher configuration][publisher] · [豆瓣电影 / Douban Film][douban-film] · [豆瓣剧集 / Douban TV][douban-tv] · [artmono/cinephile-douban][charts] |
 | 点播与直播的接口在仓库配置中列明。iKun 的目录地址取自 LunaTV-config。 | The checked-in configuration lists on-demand providers and live channel lists. The iKun catalog endpoint comes from LunaTV-config. | [service/sources.json][sources] · [hafrey1/LunaTV-config at `d5e484a`][luna] |
 | 经典电影、普雷林格纪录影像与 Blender 开放电影。 | Internet Archive supplies early feature films and the Prelinger collection. Blender Studio publishes its open films on its PeerTube channel. | [Feature Films][archive-films] · [Prelinger Archives][prelinger] · [Blender Open Movies][blender] |
@@ -133,13 +129,10 @@ Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 ch
 
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
-[ipk]: https://github.com/Johnhe1997/garage-vault-tv/blob/v0.7.0/dist/com.local.danbotv_0.7.0_all.ipk?raw=true
-[dist]: dist/
-[tags]: https://github.com/Johnhe1997/garage-vault-tv/tags
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.7.1/garage-vault-tv_0.7.1_all.ipk
 [app]: app/
 [service]: service/
 [sources]: service/sources.json
-[audit]: AUDIT-0.4.0.md
 [devmode]: https://webostv.developer.lge.com/develop/getting-started/developer-mode-app
 [protocols]: https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm
 [media-option]: https://webostv.developer.lge.com/develop/guides/mediaoption-parameter

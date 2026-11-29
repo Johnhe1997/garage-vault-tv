@@ -1,9 +1,9 @@
 'use strict';
 (() => {
-  const {el,button,action,icon,clock:stamp}=window.DanboUI;
+  const {el,button,action,icon,clock:stamp}=window.GarageVaultUI;
   const $ = id => document.getElementById(id);
   const main=$('main'), picker=$('picker'), sheet=$('filter-sheet');
-  const player=window.DanboPlayer, Library=window.DanboLibrary, Posters=window.DanboPosterLoader;
+  const player=window.GarageVaultPlayer, Library=window.GarageVaultLibrary, Posters=window.GarageVaultPosterLoader;
   const discoverySource='douban', episodesPerPage=48;
 
   // Each destination in the top bar. Film, series and variety pages share the same three views.
@@ -302,7 +302,7 @@
     main.replaceChildren();main.scrollTop=0;
   }
 
-  const backdrop=window.DanboBackdrop($('backdrop'),subject=>api('backdrop',{subject}));
+  const backdrop=window.GarageVaultBackdrop($('backdrop'),subject=>api('backdrop',{subject}));
   const features=new WeakMap(), tone=document.querySelector('#ambient canvas');
   main.addEventListener('scroll',()=>{
     if(nearEnd && main.scrollTop+main.clientHeight>main.scrollHeight-main.clientHeight*.9)nearEnd();
@@ -938,7 +938,7 @@
     const view={source,movie,autoplay:!!autoplay,data:null,choices:new Map(),checked:new Set(),failed:new Set(),blocked:new Set(),detailErrors:new Map(),
       serial:0,trackIndex:0,episodePage:0,manual:'',starting:null};
     detailView=view;
-    view.quality=window.DanboSourceChoice(api,()=>detailView===view,()=>view.checked.size===registry.sites.length,()=>refreshQuality(view));
+    view.quality=window.GarageVaultSourceChoice(api,()=>detailView===view,()=>view.checked.size===registry.sites.length,()=>refreshQuality(view));
     drawDetail();
   }
   function exitDetail() {

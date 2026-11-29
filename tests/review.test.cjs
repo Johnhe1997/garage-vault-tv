@@ -22,8 +22,42 @@ function catalog(reply,extra={}) {
     return service('catalog.js',{'./catalog-net':{...net,cached:(k,t,load)=>load(),
         readDocument:async u=>({body:JSON.stringify(await reply(new URL(u).searchParams))})},...extra});
 }
-function library(){return run('app/library.js',{window:{}}).window.DanboLibrary;}
+function library(){return run('app/library.js',{window:{}}).window.GarageVaultLibrary;}
 const movie=i=>({id:String(i),title:'影片 '+i,year:'2001',family:'电影'});
+
+test('the launcher, page title and header agree in Chinese and English', () => {
+    const manifest = require('../app/appinfo.json');
+    const english = require('../app/resources/en/appinfo.json');
+    const html = fs.readFileSync(path.join(root,'app/index.html'),'utf8');
+    const label = html.match(/<span id="app-name" data-en="([^"]+)">([^<]+)<\/span>/);
+    assert.ok(label);
+    assert.equal(label[1], english.title);
+    assert.equal(label[2], manifest.title);
+    assert.equal(html.match(/<title>([^<]+)<\/title>/)[1], manifest.title);
+
+    const brand = {textContent:label[2], dataset:{en:label[1]}};
+    const document = {getElementById:() => brand, querySelectorAll:() => []};
+    const events = new Map();
+    const window = {webOSSystem:{locale:'zh-Hant-HK'}, addEventListener:(event, fn) => events.set(event, fn)};
+    const navigator = {language:'en-GB'};
+    run('app/ui.js', {window, document, navigator});
+    function check(name, lang) {
+        assert.equal(brand.textContent, name);
+        assert.equal(document.title, name);
+        assert.equal(brand.lang, lang);
+    }
+    check('车房宝库 TV 版','zh-Hans');
+    window.webOSSystem.locale = 'en_US';
+    events.get('languagechange')();
+    check('Garage Vault TV','en');
+    delete window.webOSSystem;
+    navigator.language = 'zh-CN';
+    events.get('languagechange')();
+    check('车房宝库 TV 版','zh-Hans');
+    navigator.language = 'en-GB';
+    events.get('languagechange')();
+    check('Garage Vault TV','en');
+});
 
 test('a later page requested during an in-flight fetch is fulfilled without discarding overflow',async()=>{
     let release,requests=0;
@@ -93,7 +127,7 @@ function player(globals={}){
     get('player-panel').hidden=true;get('up-next').hidden=true;
     const env=run('app/player.js',{window:{...globals},document:{getElementById:get,createElement:node,addEventListener(){}},
         setTimeout:setTimer,clearTimeout:id=>pending.delete(id)});
-    return {player:env.window.DanboPlayer,get,video:get('video'),timers,advance};
+    return {player:env.window.GarageVaultPlayer,get,video:get('video'),timers,advance};
 }
 
 test('switching playback URLs restores the current position and never saves a transitional zero',()=>{
@@ -120,7 +154,7 @@ test('poster loading can replace a wide still with a portrait and releases offsc
     class Img {set src(u){this.naturalWidth=u==='wide'?600:400;this.naturalHeight=u==='wide'?300:600;queueMicrotask(()=>this.onload?.());}removeAttribute(){}}
     const set=new Set(),frame={classList:{add:k=>set.add(k),remove:k=>set.delete(k),toggle:(k,v)=>v?set.add(k):set.delete(k)},prepend(){}},img={};
     const env=run('app/posters.js',{window:{},Image:Img,IntersectionObserver:Observer,document:{createElement:()=>({setAttribute(){},getContext:()=>({drawImage:(...a)=>draws.push(a)})})},setTimeout,clearTimeout});
-    const loader=env.window.DanboPosterLoader,m={...movie(1),picture:'wide',pictures:[]};
+    const loader=env.window.GarageVaultPosterLoader,m={...movie(1),picture:'wide',pictures:[]};
     loader.attach(frame,img,m,'one',false,async()=>({url:'',next:0}));io.cb([{isIntersecting:true,target:frame}]);
     await new Promise(setImmediate);assert.equal(img.src,'wide');assert(set.has('matted'));assert.equal(draws.length,1);
     m.pictures.push('portrait');loader.refresh(frame);await new Promise(setImmediate);
@@ -289,7 +323,7 @@ test('an advertised 4K line uses the resolution in its stream manifest and keeps
 test('quality lookups discard results for previous episodes and prefer the active source only on an equal rank',async()=>{
     const env=run('app/source-choice.js',{window:{},setTimeout,clearTimeout}),calls=[],deferred=[];
     let done=false;
-    const q=env.window.DanboSourceChoice((method,p)=>new Promise(resolve=>{calls.push(p);deferred.push(resolve);}),()=>true,()=>done,()=>{});
+    const q=env.window.GarageVaultSourceChoice((method,p)=>new Promise(resolve=>{calls.push(p);deferred.push(resolve);}),()=>true,()=>done,()=>{});
     const result=(rank)=>({items:[{track:0,episode:0,rank}]});
     q.add('a',{source:'a',id:1});q.add('b',{source:'b',id:2});q.forEpisode('第1集');q.forEpisode('第2集');
     assert.equal(calls.length,3);deferred[0](result('9'));deferred[1](result('9'));await new Promise(setImmediate);
@@ -483,7 +517,7 @@ function backdropHarness(lookup=async()=>({url:''})) {
         const img={src:'poster-'+id,complete:true,naturalWidth:400,naturalHeight:600,cloneNode(){return {src:this.src,removeAttribute(){}};}};
         return {movie:{id,still},source:'douban',img};
     }
-    return {bg:window.DanboBackdrop(stage,lookup),stage,images,settle,feature};
+    return {bg:window.GarageVaultBackdrop(stage,lookup),stage,images,settle,feature};
 }
 
 test('a late backdrop and a late poster cannot replace the newer focused film',async()=>{

@@ -46,7 +46,7 @@ body.vivid #ambient::after { background:linear-gradient(90deg,rgba(3,6,10,.82) 0
 /* ---------- Frame ---------- */
 #shell { position:relative; display:flex; flex-direction:column; height:100%; }
 #topbar { flex:none; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; height:5rem; padding:.5rem var(--gutter) 0; }
-.brand { display:flex; align-items:center; gap:.7rem; font-size:1.3rem; font-weight:700; letter-spacing:.02em; }
+.brand { display:flex; align-items:center; gap:.7rem; font-size:1.3rem; font-weight:700; letter-spacing:.02em; white-space:nowrap; }
 .brand img { width:2.1rem; height:2.1rem; border-radius:.45rem; }
 #nav { display:flex; gap:.3rem; padding:.3rem; border-radius:2.4rem; background:rgba(255,255,255,.07); }
 #nav button { font-size:1.2rem; font-weight:600; padding:.5rem 1.35rem; background:transparent; color:var(--ink-2); }

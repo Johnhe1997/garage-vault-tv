@@ -1,6 +1,6 @@
 'use strict';
 // Small DOM helpers and the icon set shared by the browser and the player.
-window.DanboUI = (() => {
+window.GarageVaultUI = (() => {
   const paths = {
     play:'M8 5.2v13.6a.6.6 0 0 0 .92.5l10.6-6.8a.6.6 0 0 0 0-1L8.92 4.7a.6.6 0 0 0-.92.5z',
     pause:'M6.5 5h3.6v14H6.5zM13.9 5h3.6v14h-3.6z',
@@ -53,6 +53,18 @@ window.DanboUI = (() => {
     const h=Math.floor(n/3600), m=Math.floor(n/60)%60;
     return (h ? h+':'+String(m).padStart(2,'0') : m)+':'+String(n%60).padStart(2,'0');
   }
+  const brand = document.getElementById('app-name');
+  const defaultName = brand.textContent;
+  function updateAppName() {
+    const locale = window.webOSSystem?.locale || window.PalmSystem?.locale || navigator.language;
+    const english = /^en(?:[-_]|$)/i.test(locale);
+    const name = english ? brand.dataset.en : defaultName;
+    brand.lang = english ? 'en' : 'zh-Hans';
+    brand.textContent = name;
+    document.title = name;
+  }
+  updateAppName();
+  window.addEventListener('languagechange', updateAppName);
   document.querySelectorAll('[data-icon]').forEach(node=>node.prepend(icon(node.dataset.icon)));
   return {icon,el,button,action,clock};
 })();

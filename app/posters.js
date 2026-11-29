@@ -1,5 +1,5 @@
 'use strict';
-window.DanboPosterLoader=(()=>{
+window.GarageVaultPosterLoader=(()=>{
   const mounted=new Map(),memo=new Map(),images=[],lookups=[];
   let loading=0,searching=0;
   const observer=new IntersectionObserver(entries=>{
@@ -10,9 +10,9 @@ window.DanboPosterLoader=(()=>{
   },{rootMargin:'160px'});
 
   function urls(r) {
-    const m=r.movie,local=window.DanboBundledPosters || {},id=r.discovery ? m.id : m.subject;
+    const m=r.movie,local=window.GarageVaultBundledPosters || {},id=r.discovery ? m.id : m.subject;
     const result=[];
-    const classic=window.DanboClassicPosters?.[String(m.year || '').slice(0,4)+'/'+m.title];
+    const classic=window.GarageVaultClassicPosters?.[String(m.year || '').slice(0,4)+'/'+m.title];
     if(classic && (!m.family || m.family==='电影'))result.push('posters/'+classic);
     if(id && local[id] && m.family!=='解说')result.push('posters/'+id+'.webp');
     if(!r.discovery)result.push(m.picture,...(m.pictures || []));

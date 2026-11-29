@@ -1,5 +1,5 @@
 {
   "id": "com.local.danbotv.catalog",
-  "description": "DanboTV public video catalogs and channel lists",
-  "services": [{"name": "com.local.danbotv.catalog", "description": "DanboTV catalog reader"}]
+  "description": "Garage Vault TV video catalogs and live channel lists",
+  "services": [{"name": "com.local.danbotv.catalog", "description": "Garage Vault TV catalog service"}]
 }

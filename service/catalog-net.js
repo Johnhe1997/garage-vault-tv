@@ -6,6 +6,7 @@ const net = require('net');
 const dns = require('dns');
 const { URL } = require('url');
 const { TextDecoder } = require('util');
+const { version } = require('./package.json');
 const cache = new Map();
 const pending = new Map();
 
@@ -64,7 +65,7 @@ function readDocument(address,supplied=false,hops=0,deadline=Date.now()+11000,me
             if (error) reject(error); else resolve(value);
         }
         const request = client.get(checked, {lookup:media?publicLookup.bind(null,client===https):undefined,headers: {
-            'User-Agent': 'DanboTV-webOS/0.6',
+            'User-Agent': `GarageVaultTV/${version} (LG webOS)`,
             'Accept': supplied ? 'application/json, text/plain, */*' : 'text/plain, */*',
             ...(header?{Range:'bytes=0-'+(headerBytes-1)}:{}),
             'Accept-Encoding': 'identity'

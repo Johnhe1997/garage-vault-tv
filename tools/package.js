@@ -59,7 +59,7 @@ const data=[['usr/',null],['usr/palm/',null],['usr/palm/applications/',null],['u
     ...files(path.join(root,'service')).map(([name,body])=>[places.service+name,body])];
 const size=data.reduce((total,[,body])=>total+(body ? body.length : 0),0);
 const control=Buffer.from(['Package: '+app.id,'Version: '+app.version,'Section: misc','Priority: optional','Architecture: all',
-    'Installed-Size: '+size,'Maintainer: N/A <nobody@example.com>','Description: This is a webOS application.',
+    'Installed-Size: '+size,'Maintainer: N/A <nobody@example.com>','Description: Garage Vault TV for LG webOS',
     'webOS-Package-Format-Version: 2','webOS-Packager-Version: x.y.x',''].join('\n'));
 
 function member(name,body) {
@@ -68,7 +68,7 @@ function member(name,body) {
 }
 const ipk=Buffer.concat([Buffer.from('!<arch>\n'),...member('debian-binary',Buffer.from('2.0\n')),
     ...member('control.tar.gz',archive([['control',control]])),...member('data.tar.gz',archive(data))]);
-const output=path.join(root,'dist',app.id+'_'+app.version+'_all.ipk');
+const output=path.join(root,'dist','garage-vault-tv_'+app.version+'_all.ipk');
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,ipk);
 console.log(path.relative(root,output));

@@ -1,7 +1,7 @@
 'use strict';
 
 // Keep simultaneous provider lookups bounded, including when the selected episode changes.
-window.DanboSourceChoice=function(api,isCurrent,discoveryDone,changed) {
+window.GarageVaultSourceChoice=function(api,isCurrent,discoveryDone,changed) {
   const choices=new Map(),waits=new Set();
   let round=null,inFlight=0;
   function complete() {return !!round && !round.queue.length && !round.pending && discoveryDone();}
