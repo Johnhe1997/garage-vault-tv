@@ -42,7 +42,9 @@ tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" 
 tizen run -p GarageVlt1.GarageVault -t TV_NAME
 ```
 
-开发者可运行 `npm --prefix samsung ci`、`npm --prefix samsung test` 和 `node samsung/build.cjs` 构建同一份 WGT。硬件验证已确认 QA55Q60RAJXXZ 的系统为 Tizen 5.0。片源可用性取决于服务端和电视网络。[三星命令行说明][samsung-cli]
+在 Tizen 5.0 的 QA55Q60RAJXXZ 上安装并启动后，首页以 1920 × 1080 显示 127 张节目卡片。方向键、确定和返回键可打开详情并回到首页。三星 AVPlay 播放了局域网内的 720p HLS、720p MP4 和 3840 × 2160 H.264 MP4。三段测试片均从第 4 秒续播，暂停时进度保持不变，快进后继续播放。在线片库还列出了 23 部 Blender 开放电影，《Charge》的 720p 线路实测为 1720 × 720。
+
+开发者可运行 `npm --prefix samsung ci`、`npm --prefix samsung test` 和 `node samsung/build.cjs` 构建同一份 WGT。片源可用性取决于服务端和电视网络。[三星命令行说明][samsung-cli]
 
 ### 找片与播放
 
@@ -119,7 +121,9 @@ tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" 
 tizen run -p GarageVlt1.GarageVault -t TV_NAME
 ```
 
-To build the same WGT, run `npm --prefix samsung ci`, `npm --prefix samsung test` and `node samsung/build.cjs`. Hardware inspection identified the QA55Q60RAJXXZ as Tizen 5.0. Provider availability depends on the service and the TV’s network. [Samsung CLI reference][samsung-cli]
+On a QA55Q60RAJXXZ running Tizen 5.0, the installed widget displayed 127 program cards on a 1920 × 1080 home screen. Directional, OK and Return key events opened the details page and returned home. Samsung AVPlay played 720p HLS, 720p MP4 and a 3840 × 2160 H.264 MP4 over the LAN. All three clips resumed at four seconds, held their position while paused and continued playing after a forward seek. The online catalog also returned 23 Blender open movies. The 720p stream of *Charge* played at 1720 × 720.
+
+To build the same WGT, run `npm --prefix samsung ci`, `npm --prefix samsung test` and `node samsung/build.cjs`. Provider availability depends on the service and the TV’s network. [Samsung CLI reference][samsung-cli]
 
 ### Browse and play
 
