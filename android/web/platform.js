@@ -26,3 +26,16 @@ window.GarageVaultPlatform = {
         return catalog[method](method === 'streamQuality' ? {...params, profile: TV_PLAYBACK_PROFILE} : params);
     }
 };
+
+if (TV_PLAYBACK_PROFILE === 'tcl-65a400-pro') {
+    require('./tcl-player').attachTclPlayer(document.getElementById('video'), window.TclMedia);
+    window.GarageVaultPlatform.mountDetailBanner = (page, back, hero) => {
+        const ambient = document.getElementById('ambient');
+        const shell = document.getElementById('shell');
+        const banner = document.createElement('header');
+        banner.className = 'detail-banner';
+        banner.append(ambient, back, hero);
+        page.append(banner);
+        return () => shell.parentNode.insertBefore(ambient, shell);
+    };
+}

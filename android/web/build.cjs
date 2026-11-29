@@ -43,7 +43,8 @@ async function build() {
         }]
     });
     const stylesheet = fs.readFileSync(path.join(app, 'app.css'), 'utf8') + '\n' +
-        fs.readFileSync(path.join(__dirname, 'compat.css'), 'utf8');
+        fs.readFileSync(path.join(__dirname, 'compat.css'), 'utf8') +
+        (profile === 'tcl-65a400-pro' ? '\n' + fs.readFileSync(path.join(__dirname, 'tcl.css'), 'utf8') : '');
     const css = await esbuild.transform(stylesheet, {loader: 'css', target: 'chrome66'});
     fs.writeFileSync(path.join(assets, 'app.css'), css.code);
     fs.writeFileSync(path.join(assets, 'index.html'), html.replace(scripts, '').replace('</head>', '<script defer src="tv.js"></script>\n</head>'));

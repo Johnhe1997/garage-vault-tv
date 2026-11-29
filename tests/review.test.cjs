@@ -577,11 +577,15 @@ test('archive artwork stays separate from portraits and matching requires one ex
     ids.push('tt2345678');assert.equal((await d.backdrop({subject:'777'})).url,'');
 });
 
-test('the Z7X prefers the 1080p HLS variant while webOS retains the highest compatible variant', () => {
+test('TCL retains the adaptive master, Z7X picks 1080p and webOS picks its highest compatible variant', () => {
     const {master} = require('../service/quality');
     const base = 'https://example.org/master.m3u8';
     const body = ['#EXTM3U', '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=3840x2160', '4k.m3u8',
         '#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080', 'hd.m3u8'].join('\n');
+    const tcl=master(body,base,'tcl-65a400-pro');
+    assert.equal(tcl.adaptive,true);
+    assert.equal(tcl.url,'');
+    assert.equal(tcl.spec.height,2160);
     assert.equal(master(body,base,'xgimi-z7x').url, 'https://example.org/hd.m3u8');
     assert.equal(master(body,base).url, 'https://example.org/4k.m3u8');
     assert.equal(master(body.split('\n').slice(0,3).join('\n'),base,'xgimi-z7x').spec.height, 2160);

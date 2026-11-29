@@ -21,14 +21,14 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-public final class TvActivity extends Activity {
+public abstract class CatalogActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final String POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
         + "img-src 'self' http: https: data: android-webview-video-poster:; media-src http: https:; connect-src 'self'; "
         + "frame-src 'none'; base-uri 'none'; form-action 'none'";
     private final CatalogNetwork network = new CatalogNetwork();
-    private WebView web;
+    WebView web;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -70,9 +70,13 @@ public final class TvActivity extends Activity {
             }
         });
         web.setFocusableInTouchMode(true);
-        setContentView(web);
+        mountCatalog(web);
         web.requestFocus();
         web.loadUrl(HOME);
+    }
+
+    void mountCatalog(WebView view) {
+        setContentView(view);
     }
 
     private static String mime(String path) {

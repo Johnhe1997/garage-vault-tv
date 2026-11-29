@@ -10,12 +10,12 @@ version=$(node -p "require('./app/appinfo.json').version")
 tools="$ANDROID_HOME/build-tools/35.0.0"
 profile=${1:-z7x}
 case "$profile" in
-    z7x) build=android/build ;;
-    tcl-65a400-pro) build=android/build/tcl-65a400-pro ;;
+    z7x) build=android/build; flavor=z7x ;;
+    tcl-65a400-pro) build=android/build/tcl-65a400-pro; flavor=tcl ;;
     *) echo "Unknown Android TV profile: $profile" >&2; exit 2 ;;
 esac
 out="dist/garage-vault-tv_${version}_${profile}.apk"
-unsigned="$build/outputs/apk/release/GarageVaultTV-release-unsigned.apk"
+unsigned="$build/outputs/apk/$flavor/release/GarageVaultTV-$flavor-release-unsigned.apk"
 mkdir -p dist
 stage=$(mktemp -d dist/.sign-XXXXXX)
 trap 'rm -rf "$stage"' EXIT

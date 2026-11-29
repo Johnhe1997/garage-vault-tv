@@ -14,7 +14,7 @@
 ## 开发与验证
 
 - `app/` 是 LG webOS 前端。遥控器导航和首页在 `app/app.js`，原生播放控制在 `app/player.js`。中英文应用名分别定义在 `app/appinfo.json` 和 `app/resources/en/appinfo.json`，页眉与页面标题也要对应。
-- `android/` 为 TCL 65A400 Pro 和极米 Z7X 构建独立 APK，复用 `app/` 和目录服务。安装与构建步骤见双语 README。用 JDK 17、Android SDK 35 和 Build Tools 35.0.0 构建。
+- `android/` 为 TCL 65A400 Pro 和极米 Z7X 构建独立 APK，复用 `app/` 和目录服务。安装与构建步骤见双语 README。用 JDK 17、Android SDK 35 和 Build Tools 35.0.0 构建。TCL 版的 Media3 播放器和 SurfaceView 位于 `android/src/tcl/`。改动跳转或详情页时，运行 `TvSmokeTest`，核对快进后的屏幕像素和遥控器打开条目后的布局。
 - 三星 Q60R（Tizen 5.0）使用 `samsung/` 的 AVPlay、网络适配器和 Chromium 63 构建。发布前运行 `npm --prefix samsung ci` 和 `npm --prefix samsung test`。WGT 与 LG 包使用同一版本号，在线发布未签名 WGT，每台电视的三星签名配置、DUID 和已签名包保存在本机。
 - `service/` 是随应用安装的 JavaScript 目录服务。片源配置在 `service/sources.json`，榜单备用数据由 `tools/update-snapshot.js` 维护。新增渠道、海报或宣传图时记录具体来源及用途。
 - 在仓库根目录运行 `node --test tests/*.test.cjs`。用 `node tools/preview.js` 预览界面。涉及遥控器焦点、原生解码、续播或桌面图标的改动，优先在已配对的 LG C2 上验证相应操作，记录实际观察到的型号、行为及未验证的范围。
