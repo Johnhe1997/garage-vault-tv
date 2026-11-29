@@ -4,7 +4,7 @@
 
 Open **Garage Vault** on your LG TV to browse films, series, variety shows and live TV with the remote. Playback runs on the native webOS media player. The on-screen interface is in Simplified Chinese.
 
-[简体中文](#简体中文) · [English](#english) · [下载 v0.7.2 / Download IPK][ipk] · [来源 / Credits](#credits)
+[简体中文](#简体中文) · [English](#english) · [下载安装包 / Download IPK][ipk] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
 
 v0.7.2 IPK · SHA-256 `2f994933acbace8ed20e2589285c6909738b55136c4c6036a57b0bffdefe82e6`
 
@@ -13,7 +13,7 @@ v0.7.2 IPK · SHA-256 `2f994933acbace8ed20e2589285c6909738b55136c4c6036a57b0bffd
 ### 安装到 LG 电视
 
 1. 在电视和电脑上完成开发者模式配对。两台设备接入同一网络，在电视的 **Developer Mode** 中启用开发者模式，重启后打开 **Key Server**。电脑使用 LG webOS CLI。下文以 `myTV` 为已配对的电视名。[LG 官方配对指南][devmode]
-2. 下载 v0.7.2 安装包，在下载目录打开终端。如果已克隆仓库，先进入 `dist/`。[下载 IPK][ipk]
+2. 下载本页的安装包，在下载目录打开终端。如果已克隆仓库，先进入 `dist/`。[下载 IPK][ipk]
 3. 将 `myTV` 换成自己的电视名，执行安装命令。
 
 ```sh
@@ -53,18 +53,24 @@ ares-install -d myTV ./garage-vault-tv_0.7.2_all.ipk
 在仓库根目录使用 Node.js。可先运行离线回归，再启动桌面预览。浏览器打开 `http://127.0.0.1:8787`，用方向键、回车和 Esc 模拟遥控器。视频解码与 HDR 效果需在电视上验证。
 
 ```sh
-node --test tests/review.test.cjs
+node --test tests/*.test.cjs
 node tools/preview.js
 ```
 
 运行 `node tools/package.js` 会在 `dist/` 生成 IPK 并打印 SHA-256。要更新包内备用片单，运行 `node tools/update-snapshot.js YYYY-MM-DD`，日期选用数据源已发布的一天。
+
+### 维护与发布
+
+维护者在同一次变更中更新中英文的功能说明、安装步骤和来源。电视上验证过的型号和结果记在「webOS 适配与实测」，每个版本的变更说明收录在 GitHub Releases。[维护约定](AGENTS.md) · [版本记录][releases]
+
+正式发版时，将应用和服务的版本号改为相同的新版本，运行 `node tools/release.js prepare` 生成 IPK，并同步本页的校验值、下载链接和两处安装命令。提交源码、文档和安装包后，运行 `node tools/release.js publish <发布说明文件>` 将 `main` 和附注标签一同推送。GitHub Actions 会核对带标签的源码、发布对应 IPK，并下载附件校验。维护者确认任务成功后，用同一安装包升级电视。[发布工作流][workflow]
 
 ## English
 
 ### Install on an LG TV
 
 1. Connect the TV and computer to the same network. Enable **Developer Mode** on the TV, restart it, then enable **Key Server** and pair the TV with the LG webOS CLI. The commands below use `myTV` as the device name. [LG pairing guide][devmode]
-2. Download the v0.7.2 package and open a terminal in the download directory. From a local checkout, use the `dist/` directory. [Download the IPK][ipk]
+2. Download the package linked above and open a terminal in the download directory. From a local checkout, use the `dist/` directory. [Download the IPK][ipk]
 3. Replace `myTV` with your paired device name and run the install command.
 
 ```sh
@@ -104,11 +110,17 @@ The player uses LG’s `mediaOption` to set an adaptive video resolution limit a
 Run the offline tests and start the desktop preview from the repository root using Node.js. Open `http://127.0.0.1:8787` and use the arrow keys, Enter and Esc. Use the TV to check native decoding and HDR output.
 
 ```sh
-node --test tests/review.test.cjs
+node --test tests/*.test.cjs
 node tools/preview.js
 ```
 
 Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 checksum. To refresh the bundled fallback charts, run `node tools/update-snapshot.js YYYY-MM-DD` with a date published by the data source.
+
+### Maintenance and releases
+
+Update both language sections when features, installation steps or sources change. Record device models and observed results under “webOS adaptation and device testing.” Each release has its own bilingual notes on GitHub. [Maintainer guide](AGENTS.md) · [Release history][releases]
+
+For a release, set the app and service manifests to the same new version. Run `node tools/release.js prepare` to build the IPK and refresh the checksum, download link and both install commands. Commit the source, docs and package, then run `node tools/release.js publish <notes-file>` to push `main` and its annotated tag together. GitHub Actions checks the tagged source, publishes the IPK and downloads the attachment for verification. Once the workflow passes, install that same package on the TV. [Release workflow][workflow]
 
 ## Credits
 
@@ -130,6 +142,8 @@ Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 ch
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
 [ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.7.2/garage-vault-tv_0.7.2_all.ipk
+[releases]: https://github.com/Johnhe1997/garage-vault-tv/releases
+[workflow]: https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml
 [app]: app/
 [service]: service/
 [sources]: service/sources.json

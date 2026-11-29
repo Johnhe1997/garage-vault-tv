@@ -68,7 +68,8 @@ function member(name,body) {
 }
 const ipk=Buffer.concat([Buffer.from('!<arch>\n'),...member('debian-binary',Buffer.from('2.0\n')),
     ...member('control.tar.gz',archive([['control',control]])),...member('data.tar.gz',archive(data))]);
-const output=path.join(root,'dist','garage-vault-tv_'+app.version+'_all.ipk');
+const outputDir=process.argv[2] ? path.resolve(process.argv[2]) : path.join(root,'dist');
+const output=path.join(outputDir,'garage-vault-tv_'+app.version+'_all.ipk');
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,ipk);
 console.log(path.relative(root,output));
