@@ -45,12 +45,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build both Android profiles and their test APKs
+      - name: Build Android profiles and their test APKs
         working-directory: android
         run: |
           npm ci
           ./gradlew --no-daemon assembleRelease assembleAndroidTest
           ./gradlew --no-daemon -PtvProfile=tcl-65a400-pro assembleRelease assembleAndroidTest
+          ./gradlew --no-daemon -PtvProfile=android-tv assembleRelease assembleAndroidTest
       - name: Check source changes since the published version
         id: source
         if: github.ref_type != 'tag' && inputs.release_tag == ''
@@ -72,6 +73,7 @@ jobs:
           version=$(node -p "require('./app/appinfo.json').version")
           python3 android/verify-apk.py android/build/outputs/apk/z7x/release/GarageVaultTV-z7x-release-unsigned.apk "dist/garage-vault-tv_${version}_z7x.apk"
           python3 android/verify-apk.py android/build/tcl-65a400-pro/outputs/apk/tcl/release/GarageVaultTV-tcl-release-unsigned.apk "dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
+          python3 android/verify-apk.py android/build/android-tv/outputs/apk/universal/release/GarageVaultTV-universal-release-unsigned.apk "dist/garage-vault-tv_${version}_android-tv.apk"
           node tools/release.js check
       - name: Check the requested release on main
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
@@ -150,7 +152,7 @@ jobs:
           fi
           node tools/release.js tag "$RUNNER_TEMP/release-notes.md"
           git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG:refs/tags/$TAG"
-      - name: Publish the checked packages and verify all four downloads
+      - name: Publish the checked packages and verify all five downloads
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

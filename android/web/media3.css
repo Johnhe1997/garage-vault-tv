@@ -1,6 +1,6 @@
 /* Keep the native video plane directly behind the transparent web controls. */
-body.tcl-playing, body.tcl-playing #player { background:transparent; }
-body.tcl-playing #ambient, body.tcl-playing #shell { visibility:hidden; }
+body.media3-playing, body.media3-playing #player { background:transparent; }
+body.media3-playing #ambient, body.media3-playing #shell { visibility:hidden; }
 
 /* The backdrop scrolls with the title it belongs to. Interactive content stays 5% inside the panel. */
 body.with-detail main { padding-top:0; overflow-anchor:none; }

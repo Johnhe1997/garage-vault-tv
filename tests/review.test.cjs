@@ -635,3 +635,21 @@ test('TCL retains the adaptive master, Z7X picks 1080p and webOS picks its highe
     assert.equal(master(body,base).url, 'https://example.org/4k.m3u8');
     assert.equal(master(body.split('\n').slice(0,3).join('\n'),base,'xgimi-z7x').spec.height, 2160);
 });
+
+test('universal Android TV ranks sources for the active display and preserves every HLS master', () => {
+    const {master, specification} = require('../service/quality');
+    const url = 'https://example.org/master.m3u8';
+    const manifest = ['#EXTM3U', ...[720,1080,2160].flatMap(height => [
+        '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=' + height*16/9 + 'x' + height,
+        height + '.m3u8'
+    ])].join('\n');
+    for (const height of [720,1080,2160]) {
+        const stream = master(manifest, url, 'android-tv', height);
+        assert.equal(stream.spec.height, height);
+        assert.equal(stream.adaptive, true);
+        assert.equal(stream.url, '');
+    }
+    // An SD output can scale down the smallest track. Media3 decides decoder support.
+    assert.equal(master(manifest, url, 'android-tv', 480).spec.height, 720);
+    assert.equal(specification({width:3840,height:2160,fps:60,codecs:'avc1'}, 'android-tv', 2160).unsupported, false);
+});

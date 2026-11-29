@@ -23,12 +23,16 @@ const catalog = require('../../service/catalog');
 window.GarageVaultPlatform = {
     catalog(method, params) {
         if (!Object.prototype.hasOwnProperty.call(catalog, method)) throw Error('没有这个方法。');
-        return catalog[method](method === 'streamQuality' ? {...params, profile: TV_PLAYBACK_PROFILE} : params);
+        if (method === 'streamQuality') {
+            params = {...params, profile: TV_PLAYBACK_PROFILE};
+            if (TV_PLAYBACK_PROFILE === 'android-tv') params.displayHeight = window.AndroidTvMedia.displayHeight();
+        }
+        return catalog[method](params);
     }
 };
 
-if (TV_PLAYBACK_PROFILE === 'tcl-65a400-pro') {
-    require('./tcl-player').attachTclPlayer(document.getElementById('video'), window.TclMedia);
+if (TV_PLAYBACK_PROFILE !== 'xgimi-z7x') {
+    require('./media3-player').attachPlayer(document.getElementById('video'), window.AndroidTvMedia);
     window.GarageVaultPlatform.mountDetailBanner = (page, back, hero) => {
         const ambient = document.getElementById('ambient');
         const shell = document.getElementById('shell');

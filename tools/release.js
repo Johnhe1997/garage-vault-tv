@@ -16,10 +16,15 @@ const ref = 'refs/tags/' + tag;
 const name = 'garage-vault-tv_' + version + '_all.ipk';
 const relative = 'dist/' + name;
 const artifact = path.join(root, relative);
-const apkName = 'garage-vault-tv_' + version + '_z7x.apk';
-const apkRelative = 'dist/' + apkName;
-const tclName = 'garage-vault-tv_' + version + '_tcl-65a400-pro.apk';
-const tclRelative = 'dist/' + tclName;
+const androidPackages = [
+    {key: 'android', profile: 'android-tv', title: 'Android TV APK', link: 'android-apk'},
+    {key: 'tcl', profile: 'tcl-65a400-pro', title: 'TCL 65A400 Pro APK', link: 'tcl-apk'},
+    {key: 'apk', profile: 'z7x', title: 'Z7X APK', link: 'apk'}
+].map(pkg => {
+    const name = 'garage-vault-tv_' + version + '_' + pkg.profile + '.apk';
+    return {...pkg, name, relative: 'dist/' + name};
+});
+const trackedPackages = [relative, ...androidPackages.map(pkg => pkg.relative)];
 const readme = path.join(root, 'README.md');
 const download = 'https://github.com/Johnhe1997/garage-vault-tv/releases/download/' + tag + '/' + name;
 
@@ -28,26 +33,28 @@ const samsung = fs.existsSync(samsungBuilder);
 const widget = 'garage-vault-tv_' + version + '_samsung-q60r_unsigned.wgt';
 const widgetField = /^v[\d.]+ Samsung Q60R WGT \(unsigned\) · SHA-256 `([0-9a-f]{64})`$/m;
 
-function releaseFields(markdown, {ipk: digest, apk, tcl, wgt: widgetDigest}) {
+function releaseFields(markdown, digests) {
     function replace(pattern, count, replacement) {
         if ((markdown.match(pattern) || []).length !== count) {
             throw Error('Expected ' + count + ' README release field(s) matching ' + pattern);
         }
         markdown = markdown.replace(pattern, replacement);
     }
-    replace(/^v[\d.]+ IPK · SHA-256 `[0-9a-f]{64}`$/gm, 1, tag + ' IPK · SHA-256 `' + digest + '`');
+    replace(/^v[\d.]+ IPK · SHA-256 `[0-9a-f]{64}`$/gm, 1, tag + ' IPK · SHA-256 `' + digests.ipk + '`');
     replace(/^ares-install -d myTV \.\/garage-vault-tv_[\d.]+_all\.ipk$/gm, 2, 'ares-install -d myTV ./' + name);
     replace(/^\[ipk\]: \S+$/gm, 1, '[ipk]: ' + download);
-    replace(/^v[\d.]+ Z7X APK · SHA-256 `[0-9a-f]{64}`$/gm, 1, tag + ' Z7X APK · SHA-256 `' + apk + '`');
-    replace(/^adb install -r \.\/garage-vault-tv_[\d.]+_z7x\.apk$/gm, 2, 'adb install -r ./' + apkName);
-    replace(/^\[apk\]: \S+$/gm, 1, '[apk]: ' + download.slice(0, download.lastIndexOf('/') + 1) + apkName);
-    replace(/^v[\d.]+ TCL 65A400 Pro APK · SHA-256 `[0-9a-f]{64}`$/gm, 1, tag + ' TCL 65A400 Pro APK · SHA-256 `' + tcl + '`');
-    replace(/^adb install -r \.\/garage-vault-tv_[\d.]+_tcl-65a400-pro\.apk$/gm, 2, 'adb install -r ./' + tclName);
-    replace(/^\[tcl-apk\]: \S+$/gm, 1, '[tcl-apk]: ' + download.slice(0, -name.length) + tclName);
+    for (const pkg of androidPackages) {
+        replace(new RegExp('^v[\\d.]+ ' + pkg.title + ' · SHA-256 `[0-9a-f]{64}`$', 'gm'), 1,
+            tag + ' ' + pkg.title + ' · SHA-256 `' + digests[pkg.key] + '`');
+        replace(new RegExp('^adb install -r \\./garage-vault-tv_[\\d.]+_' + pkg.profile + '\\.apk$', 'gm'), 2,
+            'adb install -r ./' + pkg.name);
+        replace(new RegExp('^\\[' + pkg.link + '\\]: \\S+$', 'gm'), 1,
+            '[' + pkg.link + ']: ' + download.slice(0, -name.length) + pkg.name);
+    }
     if (samsung) {
         const saved = markdown.match(widgetField);
         if (!saved) throw Error('Missing Samsung WGT release checksum');
-        replace(new RegExp(widgetField.source, 'gm'), 1, tag + ' Samsung Q60R WGT (unsigned) · SHA-256 `' + (widgetDigest || saved[1]) + '`');
+        replace(new RegExp(widgetField.source, 'gm'), 1, tag + ' Samsung Q60R WGT (unsigned) · SHA-256 `' + (digests.wgt || saved[1]) + '`');
         replace(/^unzip garage-vault-tv_[\d.]+_samsung-q60r_unsigned\.wgt -d q60r-widget$/gm, 2, 'unzip ' + widget + ' -d q60r-widget');
         replace(/^\[wgt\]: \S+$/gm, 1, '[wgt]: ' + download.slice(0, -name.length) + widget);
     }
@@ -104,7 +111,7 @@ function verifyTag(digests, allowLaterDocs = false) {
     if (target !== git('rev-parse', 'HEAD')) {
         if (!allowLaterDocs) throw Error(tag + ' does not point to this commit');
         git('merge-base', '--is-ancestor', target, 'HEAD');
-        git('diff', '--quiet', target, 'HEAD', '--', 'app', 'service', 'samsung', 'android', relative, apkRelative, tclRelative);
+        git('diff', '--quiet', target, 'HEAD', '--', 'app', 'service', 'samsung', 'android', ...trackedPackages);
     }
     const notes = git('for-each-ref', '--format=%(contents)', ref);
     for (const line of digestLines(digests)) {
@@ -114,10 +121,10 @@ function verifyTag(digests, allowLaterDocs = false) {
 
 function ensureTag(notesFile, digests) {
     if (git('branch', '--show-current') !== 'main') throw Error('Publish the release commit from main');
-    if (git('status', '--porcelain', '--untracked-files=all', '--', 'app', 'service', 'samsung', 'android', 'releases', 'tools', 'tests', '.github', 'README.md', 'AGENTS.md', relative, apkRelative, tclRelative)) {
+    if (git('status', '--porcelain', '--untracked-files=all', '--', 'app', 'service', 'samsung', 'android', 'releases', 'tools', 'tests', '.github', 'README.md', 'AGENTS.md', ...trackedPackages)) {
         throw Error('Commit the release changes before publishing');
     }
-    git('ls-files', '--error-unmatch', relative, apkRelative, tclRelative);
+    git('ls-files', '--error-unmatch', ...trackedPackages);
     if (!hasTag()) {
         if (!notesFile) throw Error('Pass a UTF-8 release notes file with the changes in Chinese and English');
         const notes = fs.readFileSync(path.resolve(notesFile), 'utf8').trim();
@@ -136,8 +143,8 @@ function run() {
     if (!/^(0|[1-9]\d{0,8})(\.(0|[1-9]\d{0,8})){2}$/.test(version) || version !== require('../service/package.json').version) {
         throw Error('Use the same X.Y.Z version in app/appinfo.json and service/package.json');
     }
-    const apk = sha256(fs.readFileSync(path.join(root, apkRelative)));
-    const tcl = sha256(fs.readFileSync(path.join(root, tclRelative)));
+    const apkDigests = Object.fromEntries(androidPackages.map(pkg =>
+        [pkg.key, sha256(fs.readFileSync(path.join(root, pkg.relative)))]));
     let markdown = fs.readFileSync(readme, 'utf8');
     if (mode === 'prepare' && hasTag()) throw Error(tag + ' already exists. Use check, or choose a new version for a new release.');
     let widgetDigest;
@@ -154,7 +161,7 @@ function run() {
             const rebuilt = path.join(temp, name);
             if (mode === 'prepare') {
                 const bytes = fs.readFileSync(rebuilt);
-                const updated = releaseFields(markdown, {ipk: sha256(bytes), apk, tcl, wgt: widgetDigest});
+                const updated = releaseFields(markdown, {ipk: sha256(bytes), ...apkDigests, wgt: widgetDigest});
                 writeFile(artifact, bytes);
                 if (updated !== markdown) writeFile(readme, updated);
                 markdown = updated;
@@ -166,15 +173,14 @@ function run() {
         }
     }
     const digest = sha256(fs.readFileSync(artifact));
-    const digests = {ipk: digest, apk, tcl, wgt: widgetDigest};
+    const digests = {ipk: digest, ...apkDigests, wgt: widgetDigest};
     if (releaseFields(markdown, digests) !== markdown) {
         throw Error('The README version, checksum, download link or installation commands differ from ' + relative);
     }
     if (mode === 'check' && argument) verifyTag(digests);
     console.log(tag + '  ' + relative + '\nIPK SHA-256 ' + digest);
-    console.log(apkRelative + '\nAPK SHA-256 ' + apk);
+    for (const pkg of androidPackages) console.log(pkg.relative + '\n' + pkg.key.toUpperCase() + ' SHA-256 ' + digests[pkg.key]);
     if (widgetDigest) console.log(widget + '\nWGT SHA-256 ' + widgetDigest);
-    console.log(tclRelative + '\nTCL SHA-256 ' + tcl);
     if (mode === 'tag' || mode === 'publish') ensureTag(argument, digests);
     if (mode === 'publish') {
         execFileSync('git', ['push', '--atomic', 'origin', 'refs/heads/main:refs/heads/main', ref + ':' + ref], { cwd: root, stdio: 'inherit' });

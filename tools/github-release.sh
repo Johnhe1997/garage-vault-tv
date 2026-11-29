@@ -58,6 +58,7 @@ verify_asset() {
     fi
 }
 verify_asset "$ipk"
+verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_android-tv.apk"
 verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_z7x.apk"
 verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_tcl-65a400-pro.apk"
 if [[ -f samsung/build.cjs ]]; then

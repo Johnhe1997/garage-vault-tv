@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
@@ -58,12 +59,17 @@ public final class TvActivity extends CatalogActivity {
         root.addView(picture);
         view.setBackgroundColor(Color.TRANSPARENT);
         root.addView(view);
-        view.addJavascriptInterface(new Controls(), "TclMedia");
+        view.addJavascriptInterface(new Controls(), "AndroidTvMedia");
         setContentView(root);
     }
 
     // The packaged document owns the bridge. All player operations run on the UI thread.
     private final class Controls {
+        @JavascriptInterface public int displayHeight() {
+            Display.Mode mode = getWindowManager().getDefaultDisplay().getMode();
+            return Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+        }
+
         @JavascriptInterface public void open(int id, String url, boolean videoRequired) {
             ui.post(() -> {
                 if (id <= generation || isDestroyed()) return;
@@ -113,10 +119,21 @@ public final class TvActivity extends CatalogActivity {
 
     private void prepare() {
         DefaultTrackSelector selector = new DefaultTrackSelector(this);
-        selector.setParameters(selector.buildUponParameters()
-            .setViewportSize(3840, 2160, false).setMaxVideoSize(3840, 2160)
-            .setExceedVideoConstraintsIfNecessary(false).setExceedRendererCapabilitiesIfNecessary(false));
-        player = new ExoPlayer.Builder(this, new TclRenderersFactory(this))
+        DefaultTrackSelector.Parameters.Builder tracks = selector.buildUponParameters();
+        if ("tcl".equals(BuildConfig.FLAVOR)) {
+            tracks.setViewportSize(3840, 2160, false).setMaxVideoSize(3840, 2160)
+                .setExceedVideoConstraintsIfNecessary(false);
+        } else {
+            Display.Mode mode = getWindowManager().getDefaultDisplay().getMode();
+            int width = Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+            int height = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+            // Prefer a rendition that fits the active HDMI/panel mode. A single larger
+            // rendition can still be scaled down if the decoder supports it.
+            tracks.setViewportSize(width, height, false).setMaxVideoSize(width, height)
+                .setExceedVideoConstraintsIfNecessary(true);
+        }
+        selector.setParameters(tracks.setExceedRendererCapabilitiesIfNecessary(false));
+        player = new ExoPlayer.Builder(this, new TvRenderersFactory(this))
             .setTrackSelector(selector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(new DefaultHttpDataSource.Factory().setUserAgent("GarageVaultTV/" + BuildConfig.VERSION_NAME)))
@@ -267,7 +284,7 @@ public final class TvActivity extends CatalogActivity {
     }
 
     private void send(String json) {
-        web.evaluateJavascript("window.tclPlaybackUpdate && window.tclPlaybackUpdate(" + generation + "," + seekId + "," + json + ")", null);
+        web.evaluateJavascript("window.androidTvPlaybackUpdate && window.androidTvPlaybackUpdate(" + generation + "," + seekId + "," + json + ")", null);
     }
     private void sendError() { send("{\"error\":true}"); }
 
@@ -306,7 +323,7 @@ public final class TvActivity extends CatalogActivity {
     }
     @Override protected void onDestroy() {
         releasePlayer();
-        web.removeJavascriptInterface("TclMedia");
+        web.removeJavascriptInterface("AndroidTvMedia");
         super.onDestroy();
     }
 }
