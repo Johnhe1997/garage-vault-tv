@@ -1276,19 +1276,19 @@
 
   // ---------- Remote control ----------
   function goBack() {
-    if(player.isOpen()) {player.back();return;}
-    if(!sheet.hidden) {closeFacets();return;}
-    if(!picker.hidden) {closePicker();return;}
-    if(detailView) {exitDetail();return;}
+    if(player.isOpen()) {player.back();return true;}
+    if(!sheet.hidden) {closeFacets();return true;}
+    if(!picker.hidden) {closePicker();return true;}
+    if(detailView) {exitDetail();return true;}
     const active=document.activeElement;
     // From inside a page, Back first returns to the top bar.
     if(active && active!==main && main.contains(active)) {
-      glide(main,0,0);focus(activeTab());return;
+      glide(main,0,0);focus(activeTab());return true;
     }
-    if(tab!=='home') {switchTab('home');focus(activeTab());return;}
-    if(window.GarageVaultPlatform?.exit)window.GarageVaultPlatform.exit();
-    else window.close();
+    if(tab!=='home') {switchTab('home');focus(activeTab());return true;}
+    return false;
   }
+  window.GarageVaultBack=goBack;
   document.addEventListener('mousemove',e=>{
     // A page that scrolls beneath a resting pointer must not steal the remote's focus.
     if(e.screenX===pointerX && e.screenY===pointerY)return;
@@ -1305,7 +1305,12 @@
     const input=e.target instanceof HTMLInputElement;
     const code=e.keyCode || e.which;
     if(code===461 || code===10009 || e.key==='Escape' || (e.key==='Backspace' && !input)) {
-      e.preventDefault();goBack();return;
+      e.preventDefault();
+      if(!goBack()) {
+        if(window.GarageVaultPlatform?.exit)window.GarageVaultPlatform.exit();
+        else window.close();
+      }
+      return;
     }
     pointer=false;
     if(player.isOpen() && player.handleKey(e)) {e.preventDefault();return;}

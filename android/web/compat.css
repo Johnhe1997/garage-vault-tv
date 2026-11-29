@@ -1,0 +1,8 @@
+/* Early Android 9 WebViews support grid gaps but ignore gaps in flexboxes. */
+.legacy-gap .row > .card + .card { margin-left:var(--gap); }
+.legacy-gap .brand > span, .legacy-gap button > .label, .legacy-gap .osd-heading { margin-left:.6rem; }
+.legacy-gap #nav > button + button, .legacy-gap .segmented > button + button { margin-left:.25rem; }
+.legacy-gap .actions > *, .legacy-gap .strip > *, .legacy-gap .facet-options > *,
+.legacy-gap .facet-actions > *, .legacy-gap #player-actions > *, .legacy-gap .suggest .wrap > * { margin-right:.7rem; }
+.legacy-gap #panel-list:not(.tiles) > button { margin-bottom:.5rem; }
+.legacy-gap .toolbar > *, .legacy-gap .query-form > *, .legacy-gap .facets > *, .legacy-gap .dots > * { margin-right:.6rem; }

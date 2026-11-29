@@ -32,6 +32,8 @@ function specification(raw={},profile) {
     const channels=number(raw.channels,32),atmos=!!raw.atmos;
     const pixels=height*(width || Math.round(height*16/9));
     const bits=[resolution,Math.round(pixels/100),hdr==='杜比视界'?2:hdr?1:0,Math.round(fps*100),atmos?1:0,channels,Math.round(bitrate/1000)];
+    // Prefer a known stream within the projector's native display resolution.
+    if(profile==='xgimi-z7x')bits.unshift(resolution>0 && resolution<=1080 ? 1 : 0);
     const rank=(unsupported?'0':'2')+bits.map(n=>String(n).padStart(8,'0')).join('');
     const label=[width && height && Math.abs(height-resolution)>16 ? width+'×'+height : height?height+'p':'',
         hdr,fps?Number(fps.toFixed(2))+' fps':'',atmos?'杜比全景声':channels?channels+' 声道':'',bitrate>=100000?Number((bitrate/1000000).toFixed(1))+' Mbps':''].filter(Boolean).join(' · ');

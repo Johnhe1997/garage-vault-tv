@@ -16,6 +16,8 @@ const ref = 'refs/tags/' + tag;
 const name = 'garage-vault-tv_' + version + '_all.ipk';
 const relative = 'dist/' + name;
 const artifact = path.join(root, relative);
+const apkName = 'garage-vault-tv_' + version + '_z7x.apk';
+const apkRelative = 'dist/' + apkName;
 const readme = path.join(root, 'README.md');
 const download = 'https://github.com/Johnhe1997/garage-vault-tv/releases/download/' + tag + '/' + name;
 
@@ -24,7 +26,7 @@ const samsung = fs.existsSync(samsungBuilder);
 const widget = 'garage-vault-tv_' + version + '_samsung-q60r_unsigned.wgt';
 const widgetField = /^v[\d.]+ Samsung Q60R WGT \(unsigned\) · SHA-256 `([0-9a-f]{64})`$/m;
 
-function releaseFields(markdown, digest, widgetDigest) {
+function releaseFields(markdown, {ipk: digest, apk, wgt: widgetDigest}) {
     function replace(pattern, count, replacement) {
         if ((markdown.match(pattern) || []).length !== count) {
             throw Error('Expected ' + count + ' README release field(s) matching ' + pattern);
@@ -34,6 +36,9 @@ function releaseFields(markdown, digest, widgetDigest) {
     replace(/^v[\d.]+ IPK · SHA-256 `[0-9a-f]{64}`$/gm, 1, tag + ' IPK · SHA-256 `' + digest + '`');
     replace(/^ares-install -d myTV \.\/garage-vault-tv_[\d.]+_all\.ipk$/gm, 2, 'ares-install -d myTV ./' + name);
     replace(/^\[ipk\]: \S+$/gm, 1, '[ipk]: ' + download);
+    replace(/^v[\d.]+ Z7X APK · SHA-256 `[0-9a-f]{64}`$/gm, 1, tag + ' Z7X APK · SHA-256 `' + apk + '`');
+    replace(/^adb install -r \.\/garage-vault-tv_[\d.]+_z7x\.apk$/gm, 2, 'adb install -r ./' + apkName);
+    replace(/^\[apk\]: \S+$/gm, 1, '[apk]: ' + download.slice(0, download.lastIndexOf('/') + 1) + apkName);
     if (samsung) {
         const saved = markdown.match(widgetField);
         if (!saved) throw Error('Missing Samsung WGT release checksum');
@@ -83,32 +88,38 @@ function comparePackages(rebuilt) {
     }
 }
 
-function verifyTag(digest, allowLaterDocs = false, widgetDigest) {
+function digestLines(digests) {
+    return Object.entries(digests).filter(([, value]) => value)
+        .map(([format, value]) => format.toUpperCase() + ' SHA-256 ' + value);
+}
+
+function verifyTag(digests, allowLaterDocs = false) {
     if (git('cat-file', '-t', ref) !== 'tag') throw Error(tag + ' must be an annotated tag');
     const target = git('rev-parse', ref + '^{commit}');
     if (target !== git('rev-parse', 'HEAD')) {
         if (!allowLaterDocs) throw Error(tag + ' does not point to this commit');
         git('merge-base', '--is-ancestor', target, 'HEAD');
-        git('diff', '--quiet', target, 'HEAD', '--', 'app', 'service', 'samsung', relative);
+        git('diff', '--quiet', target, 'HEAD', '--', 'app', 'service', 'samsung', 'android', relative, apkRelative);
     }
     const notes = git('for-each-ref', '--format=%(contents)', ref);
-    if (samsung && !notes.split(/\r?\n/).includes('WGT SHA-256 ' + widgetDigest)) throw Error(tag + ' does not record the WGT SHA-256');
-    if (!notes.split(/\r?\n/).includes('IPK SHA-256 ' + digest)) throw Error(tag + ' does not record the IPK SHA-256');
+    for (const line of digestLines(digests)) {
+        if (!notes.split(/\r?\n/).includes(line)) throw Error(tag + ' does not record ' + line);
+    }
 }
 
-function ensureTag(notesFile, digest, widgetDigest) {
+function ensureTag(notesFile, digests) {
     if (git('branch', '--show-current') !== 'main') throw Error('Publish the release commit from main');
-    if (git('status', '--porcelain', '--untracked-files=all', '--', 'app', 'service', 'samsung', 'tools', 'tests', '.github', 'README.md', 'AGENTS.md', relative)) {
+    if (git('status', '--porcelain', '--untracked-files=all', '--', 'app', 'service', 'samsung', 'android', 'releases', 'tools', 'tests', '.github', 'README.md', 'AGENTS.md', relative, apkRelative)) {
         throw Error('Commit the release changes before publishing');
     }
-    git('ls-files', '--error-unmatch', relative);
+    git('ls-files', '--error-unmatch', relative, apkRelative);
     if (!hasTag()) {
         if (!notesFile) throw Error('Pass a UTF-8 release notes file with the changes in Chinese and English');
         const notes = fs.readFileSync(path.resolve(notesFile), 'utf8').trim();
         if (!notes) throw Error('Release notes are empty');
-        execFileSync('git', ['tag', '-a', tag, '-F', '-'], { cwd: root, input: notes + '\n\nIPK SHA-256 ' + digest + '\n' + (samsung ? 'WGT SHA-256 ' + widgetDigest + '\n' : '') });
+        execFileSync('git', ['tag', '-a', tag, '-F', '-'], { cwd: root, input: notes + '\n\n' + digestLines(digests).join('\n') + '\n' });
     }
-    verifyTag(digest, true, widgetDigest);
+    verifyTag(digests, true);
 }
 
 function run() {
@@ -120,6 +131,7 @@ function run() {
     if (!/^(0|[1-9]\d{0,8})(\.(0|[1-9]\d{0,8})){2}$/.test(version) || version !== require('../service/package.json').version) {
         throw Error('Use the same X.Y.Z version in app/appinfo.json and service/package.json');
     }
+    const apk = sha256(fs.readFileSync(path.join(root, apkRelative)));
     let markdown = fs.readFileSync(readme, 'utf8');
     if (mode === 'prepare' && hasTag()) throw Error(tag + ' already exists. Use check, or choose a new version for a new release.');
     let widgetDigest;
@@ -136,7 +148,7 @@ function run() {
             const rebuilt = path.join(temp, name);
             if (mode === 'prepare') {
                 const bytes = fs.readFileSync(rebuilt);
-                const updated = releaseFields(markdown, sha256(bytes), widgetDigest);
+                const updated = releaseFields(markdown, {ipk: sha256(bytes), apk, wgt: widgetDigest});
                 writeFile(artifact, bytes);
                 if (updated !== markdown) writeFile(readme, updated);
                 markdown = updated;
@@ -148,13 +160,15 @@ function run() {
         }
     }
     const digest = sha256(fs.readFileSync(artifact));
-    if (releaseFields(markdown, digest, widgetDigest) !== markdown) {
+    const digests = {ipk: digest, apk, wgt: widgetDigest};
+    if (releaseFields(markdown, digests) !== markdown) {
         throw Error('The README version, checksum, download link or installation commands differ from ' + relative);
     }
-    if (mode === 'check' && argument) verifyTag(digest, false, widgetDigest);
+    if (mode === 'check' && argument) verifyTag(digests);
     console.log(tag + '  ' + relative + '\nIPK SHA-256 ' + digest);
+    console.log(apkRelative + '\nAPK SHA-256 ' + apk);
     if (widgetDigest) console.log(widget + '\nWGT SHA-256 ' + widgetDigest);
-    if (mode === 'tag' || mode === 'publish') ensureTag(argument, digest, widgetDigest);
+    if (mode === 'tag' || mode === 'publish') ensureTag(argument, digests);
     if (mode === 'publish') {
         execFileSync('git', ['push', '--atomic', 'origin', 'refs/heads/main:refs/heads/main', ref + ':' + ref], { cwd: root, stdio: 'inherit' });
         console.log('Check the GitHub Actions release run and its verified download for ' + tag + '.');

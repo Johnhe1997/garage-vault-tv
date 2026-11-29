@@ -1,0 +1,9 @@
+{
+  "name": "garage-vault-tv-android",
+  "private": true,
+  "scripts": { "assets": "node web/build.cjs" },
+  "devDependencies": {
+    "core-js": "3.46.0",
+    "esbuild": "0.25.12"
+  }
+}

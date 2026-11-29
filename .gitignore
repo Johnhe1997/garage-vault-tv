@@ -22,3 +22,10 @@ author-signature.xml
 signature1.xml
 device-profile.xml
 *.wgt
+
+/android/.gradle/
+/android/build/
+/android/local.properties
+*.jks
+*.keystore
+!/dist/garage-vault-tv_[0-9]*.[0-9]*.[0-9]*_z7x.apk

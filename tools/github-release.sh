@@ -23,6 +23,7 @@ fi
 if [[ "$mode" == publish ]]; then
     remote_tag=$(gh api "$repo/git/ref/tags/$RELEASE_TAG" --jq .object.sha)
     [[ "$remote_tag" == "$(git rev-parse "refs/tags/$RELEASE_TAG")" ]] || { echo 'Remote tag changed' >&2; exit 1; }
+    echo "Verified annotated tag $RELEASE_TAG $remote_tag at $(git rev-parse HEAD)"
     if [[ -z "$release_id" ]]; then
         git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$tmp/notes"
         gh release create "$RELEASE_TAG" --draft --verify-tag --notes-file "$tmp/notes" --title "车房宝库 TV 版 · Garage Vault TV $RELEASE_TAG"
@@ -53,6 +54,7 @@ verify_asset() {
     sha256sum "$artifact"
 }
 verify_asset "$ipk"
+verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_z7x.apk"
 if [[ -f samsung/build.cjs ]]; then
     node samsung/build.cjs "$tmp"
     widget="garage-vault-tv_${RELEASE_TAG#v}_samsung-q60r_unsigned.wgt"
