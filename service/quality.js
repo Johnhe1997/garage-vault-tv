@@ -177,6 +177,7 @@ async function summarize(data,wanted) {
     await Promise.all([worker(),worker()]);
     return {items:items.map(i=>({track:i.track,episode:i.episode,label:i.label,name:i.name,edition:i.edition,
         url:i.url,master:i.master || '',rank:(i.spec.unsupported?'0':i.failed?'1':'2')+i.spec.rank.slice(1),
-        quality:i.spec.label,bitrate:i.spec.bitrate || 0,marked:!!i.marked,adaptive:!!i.adaptive,unsupported:!!i.spec.unsupported,failed:!!i.failed}))};
+        quality:i.spec.label,width:i.spec.width,height:i.spec.height,bitrate:i.spec.bitrate || 0,
+        marked:!!i.marked,adaptive:!!i.adaptive,unsupported:!!i.spec.unsupported,failed:!!i.failed}))};
 }
 module.exports={summarize,master,episodeKey,specification,mp4Size};

@@ -406,12 +406,13 @@
     }).filter(f=>f.value.length);
   }
   function valuesOf(view) {
-    const saved=preferences[view.id] || {}, result={...(view.fixed || {})};
+    // The older combined TV and ranking pages stored their choices under the section ID.
+    const saved=preferences[view.id] || preferences[view.section] || {}, result={...(view.fixed || {})};
     for(const f of fieldsOf(view))result[f.key]=(f.value.find(v=>v.v===saved[f.key]) || f.value[0]).v;
     return result;
   }
   function choose(view,changes) {
-    const next={...(preferences[view.id] || {}),...changes};
+    const next={...valuesOf(view),...changes};
     for(const key of Object.keys(view.fixed || {}))delete next[key];
     preferences[view.id]=next;store('filters',preferences);
   }
@@ -506,18 +507,21 @@
     const grid=el('div',spec.gridClass || 'grid'), tail=el('div','tail');
     main.append(grid,tail);
     const prior=document.activeElement;
-    let shown=0, busy=false, failed='', dry=0, restored=false;
+    let shown=0, busy=false, failed='', dry=0, restored=false, returnToTail=false;
     function paint() {
       const before=document.activeElement;
       for(;shown<feed.items.length;shown++)grid.append(spec.render(feed.items[shown],shown,feed));
       if(spec.onPaint)spec.onPaint(feed);
       tail.replaceChildren();
       if(busy)tail.append(el('i','spinner'));
-      else if(failed)tail.append(el('span','',failed),button('重试',()=>more(true),'retry'));
-      else if(feed.partial)tail.append(el('span','','部分节目资料未能核对'),button('重试',()=>{feed.page=Math.max(0,feed.page-1);feed.partial=false;more(true);},'retry'));
+      else if(failed || feed.partial)tail.append(el('span','',failed || '部分节目资料未能核对'),button('重试',()=>more(true),'retry'));
+      else if(feed.more && dry>=4)tail.append(button('继续检索',()=>more(true),'continue'));
       else if(!feed.items.length && !feed.more)tail.append(el('span','',spec.empty || '没有找到节目。'));
       else if(!feed.more && feed.items.length>18)tail.append(el('span','','已经到底了'));
-      if(before && before!==document.body && !before.isConnected && canRestore(before))focus(focusKey(before.dataset.key) || grid.lastElementChild,true);
+      if(!busy && returnToTail) {
+        returnToTail=false;
+        if(document.activeElement===document.body)focus(tail.querySelector('button') || grid.lastElementChild || activeTab(),true);
+      } else if(!returnToTail && before && before!==document.body && !before.isConnected && canRestore(before))focus(focusKey(before.dataset.key) || grid.lastElementChild,true);
       if(!restored && (feed.items.length || !busy && (feed.page>0 || failed || !feed.more))) {
         restored=true;
         const goal=focusKey(options.key) || (options.key==='first' ? grid.querySelector('button') : null);
@@ -525,18 +529,23 @@
       }
     }
     async function more(force) {
-      if(busy || token!==version || !feed.more && !force)return;
+      if(busy || token!==version || !force && (!feed.more || feed.partial || failed || dry>=4))return;
+      const page=feed.partial ? feed.page : feed.page+1;
+      if(force) {dry=0;returnToTail=tail.contains(document.activeElement);}
       busy=true;failed='';paint();
       try {
-        const data=await spec.load(feed.page+1);
+        const data=await spec.load(page);
         if(token!==version)return;
-        feed.page=Number(data.page) || feed.page+1;
+        feed.page=Number(data.page) || page;
         feed.more=Number.isInteger(data.pages) ? feed.page<data.pages : !!data.hasMore;
         feed.asOf=data.asOf || feed.asOf;feed.partial=!!data.partial;
         if(spec.onData)spec.onData(data,feed);
-        const seen=new Set(feed.items.map(spec.id)), fresh=data.items.filter(m=>!seen.has(spec.id(m)));
-        feed.items.push(...fresh);
-        dry=fresh.length ? 0 : dry+1;
+        const seen=new Set(feed.items.map(spec.id)), previousCount=feed.items.length;
+        for(const item of data.items) {
+          const id=spec.id(item);
+          if(!seen.has(id)) {seen.add(id);feed.items.push(item);}
+        }
+        dry=feed.items.length>previousCount ? 0 : dry+1;
       } catch (error) {
         if(token!==version)return;
         failed=error.message || '暂时无法读取。';
@@ -1146,7 +1155,8 @@
       sources:options.map(l=>label(registry.sites,l.source)),lines:options.map(l=>l.name+(l.spare ? ' · 备用清单' : '')),
       qualities:options.map(l=>l.quality && !l.failed ? (l.adaptive?'自适应上限 ':'')+l.quality:''),urls:options.map(l=>l.url),start,
       // The stream's own figures let the television open an adaptive ladder at its best rung.
-      specs:options.map(l=>({adaptive:!!l.adaptive && !l.failed,bitrate:Number(l.bitrate) || 0})),
+      specs:options.map(l=>({adaptive:!!(l.adaptive || l.spare) && !l.failed,bitrate:l.bitrate || 0,
+        width:l.marked ? 0 : l.width || 0,height:l.marked ? 0 : l.height || 0})),
       episodes:entries.length>1 ? {labels:entries.map(e=>e.label),index:ep} : null,
       onEpisode:jump,
       next:later>=0 ? {label:entries[later].label,run:()=>jump(later)} : null,

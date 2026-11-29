@@ -14,7 +14,8 @@ const service=JSON.parse(fs.readFileSync(path.join(root,'service','package.json'
 if(app.version!==service.version)throw Error('应用版本 '+app.version+' 与服务版本 '+service.version+' 不一致。');
 if(!service.name.startsWith(app.id+'.'))throw Error('服务名必须以应用 ID 开头。');
 
-const now=Math.floor(Date.now()/1000);
+// Fixed archive timestamps allow the tagged sources to reproduce the published bytes.
+const timestamp=0;
 function octal(value,length) {return value.toString(8).padStart(length-1,'0')+'\0';}
 function entry(name,body) {
     const directory=body===null,header=Buffer.alloc(512);
@@ -26,7 +27,7 @@ function entry(name,body) {
     }
     header.write(short,0,100);
     header.write(octal(directory?0o755:0o644,8),100);header.write(octal(0,8),108);header.write(octal(0,8),116);
-    header.write(octal(directory?0:body.length,12),124);header.write(octal(now,12),136);
+    header.write(octal(directory?0:body.length,12),124);header.write(octal(timestamp,12),136);
     header.write('        ',148);header.write(directory?'5':'0',156);
     header.write('ustar\0'+'00',257);header.write(prefix,345,155);
     let sum=0;
@@ -62,7 +63,7 @@ const control=Buffer.from(['Package: '+app.id,'Version: '+app.version,'Section: 
     'webOS-Package-Format-Version: 2','webOS-Packager-Version: x.y.x',''].join('\n'));
 
 function member(name,body) {
-    const header=Buffer.from(name.padEnd(16)+String(now).padEnd(12)+'0'.padEnd(6)+'0'.padEnd(6)+'100644'.padEnd(8)+String(body.length).padEnd(10)+'`\n');
+    const header=Buffer.from(name.padEnd(16)+String(timestamp).padEnd(12)+'0'.padEnd(6)+'0'.padEnd(6)+'100644'.padEnd(8)+String(body.length).padEnd(10)+'`\n');
     return [header,body,Buffer.alloc(body.length%2,'\n')];
 }
 const ipk=Buffer.concat([Buffer.from('!<arch>\n'),...member('debian-binary',Buffer.from('2.0\n')),

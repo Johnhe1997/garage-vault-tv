@@ -17,9 +17,10 @@ window.DanboPlayer = (() => {
   const encode=typeof escape==='function' ? escape : encodeURIComponent;
 
   let current=null,held=null,index=0,generation=0,phase='idle';
-  let ready=false,failed=false,resumeAt=0,lastPosition=0,lastSave=0,lastSecond=-1,lastProgress=0;
-  let tuned=false,handedStart=0,rejected=0,verdictDue=false,tuningOff=false;
-  let hideTimer=0,startTimer=0,stallTimer=0,seekTimer=0,nextTimer=0,flashTimer=0;
+  let ready=false,failed=false,resumeAt=0,lastPosition=0,lastSave=0,lastSecond=-1;
+  let progressed=false,lastProgress=0,stableSeconds=0;
+  let tuned=false,outputSizeOnly=false,handedStart=0,rejected=0,verdictDue=false,tuningOff=false;
+  let hideTimer=0,watchTimer=0,seekTimer=0,nextTimer=0,flashTimer=0;
   let pendingSeek=null,seekOrigin=0,burst=0,lastNudge=0,panelAnchor=null,reconnects=0;
   const attempted=new Set(),plainTried=new Set();
 
@@ -51,8 +52,12 @@ window.DanboPlayer = (() => {
   // capped at 1920 × 1080, and a resumed film is first loaded from its opening scene.
   function pipelineOptions(type,start,spec) {
     const option={};
-    if(type==='hls') {
-      option.adaptiveStreaming={adaptiveResolution:true,seamlessPlay:true,maxWidth:3840,maxHeight:2160};
+    const width=Number(spec?.width) || 0,height=Number(spec?.height) || 0;
+    const measured=width>0 && height>0;
+    if(type==='hls' && (spec?.adaptive || !measured || width>1920 || height>1080)) {
+      // On a C2 a fixed 1080p stream reports a 4K video element when given a 4K ceiling.
+      option.adaptiveStreaming={adaptiveResolution:true,seamlessPlay:true,
+        maxWidth:measured?Math.min(width,4096):3840,maxHeight:measured?Math.min(height,2160):2160};
       const rate=Number(spec && spec.bitrate) || 0;
       // Open an adaptive ladder at its best rung instead of climbing up from the lowest.
       if(spec && spec.adaptive && rate>0)option.adaptiveStreaming.bps={start:Math.round(Math.min(rate*1.5,80000000))};
@@ -66,8 +71,8 @@ window.DanboPlayer = (() => {
     video.removeAttribute('src');
   }
   function stopTimers() {
-    for(const t of [hideTimer,startTimer,stallTimer,seekTimer,nextTimer])clearTimeout(t);
-    hideTimer=startTimer=stallTimer=seekTimer=nextTimer=0;
+    for(const t of [hideTimer,watchTimer,seekTimer,nextTimer])clearTimeout(t);
+    hideTimer=watchTimer=seekTimer=nextTimer=0;
   }
 
   // ---- Presentation ----
@@ -91,7 +96,8 @@ window.DanboPlayer = (() => {
   }
   function showSource() {
     if(!current)return;
-    const actual=ready && video.videoWidth && video.videoHeight ? '实播 '+video.videoWidth+'×'+video.videoHeight : '';
+    const actual=ready && video.videoWidth && video.videoHeight ?
+      (outputSizeOnly?'管线输出 ':'实播 ')+video.videoWidth+'×'+video.videoHeight : '';
     const parts=[current.sources?.[index] || current.source,current.lines?.[index],current.qualities?.[index],actual].filter(Boolean).flatMap(s=>s.split(' · '));
     $('player-source').textContent=[...new Set(parts)].join(' · ');
   }
@@ -140,7 +146,7 @@ window.DanboPlayer = (() => {
     if(!current || !ready || !resumeAt || !Number.isFinite(video.duration) || video.duration<=0)return;
     const target=Math.min(resumeAt,Math.max(0,video.duration-1));
     // A stream handed its start position opens on the segment that contains it.
-    const reached=handedStart ? video.currentTime>target-12 && video.currentTime<target+3 : Math.abs(video.currentTime-target)<1;
+    const reached=handedStart ? video.currentTime>=Math.max(target-12,target*.85) && video.currentTime<target+3 : Math.abs(video.currentTime-target)<1;
     if(reached) {resumeAt=0;handedStart=0;lastPosition=video.currentTime;return;}
     if(handedStart)return;
     try {video.currentTime=target;} catch (_) {return;}
@@ -148,21 +154,25 @@ window.DanboPlayer = (() => {
   }
   function play() {
     const ticket=generation;
+    if(phase==='paused')setPhase('connecting','');
+    if(!watchTimer)watchProgress();
     const job=video.play();
     if(job && job.catch)job.catch(error=>{
       if(!current || ticket!==generation || error.name==='AbortError')return;
-      if(error.name==='NotAllowedError') {setPhase('paused','按确定键开始播放');show();}
+      if(error.name==='NotAllowedError') {stopWatching();setPhase('paused','按确定键开始播放');show();}
       else failure();
     });
   }
   function loadLine(offset,plain) {
     generation++;attempted.add(index);ready=false;failed=false;pendingSeek=null;
     stopTimers();
-    resumeAt=current.live?0:Math.max(0,Number(offset)||0);lastPosition=resumeAt;lastSecond=-1;lastProgress=0;
+    resumeAt=current.live?0:Math.max(0,Number(offset)||0);lastPosition=resumeAt;lastSecond=-1;
+    progressed=false;lastProgress=resumeAt;stableSeconds=0;
     const url=current.urls[index],type=kind(url),ticket=generation;
     const request=onTelevision && !plain && !tuningOff && type ? pipelineOptions(type,resumeAt,current.specs?.[index]) : null;
+    outputSizeOnly=type==='hls' && !!(current.specs?.[index]?.adaptive || request?.option.adaptiveStreaming);
     tuned=!!request;handedStart=request && request.option.transmission ? resumeAt : 0;
-    if(plain)plainTried.add(index);
+    if(plain)plainTried.add(index);else verdictDue=false;
     showSource();
     const name=[current.sources?.[index] || current.source,current.urls.length>1 ? '线路 '+(index+1)+' / '+current.urls.length : ''].filter(Boolean).join(' · ');
     setPhase('connecting','正在连接'+(name ? ' '+name : '')+'…');
@@ -176,18 +186,16 @@ window.DanboPlayer = (() => {
       video.appendChild(source);
     } else video.src=url;
     video.load();
-    // A line that never answers must not hold the screen on a spinner.
-    startTimer=setTimeout(()=>{if(current && ticket===generation && !ready)failure();},25000);
     paint(true);show();play();
   }
   function failure() {
     if(!current || failed)return;
     failed=true;
     const ticket=generation,offset=position();
-    clearTimeout(startTimer);clearTimeout(stallTimer);
+    stopWatching();
     function later(run) {Promise.resolve().then(()=>{if(current && ticket===generation && failed)run();});}
     // The same address is asked once more without tuning before the line is given up.
-    if(tuned && !ready && !plainTried.has(index)) {
+    if(tuned && !progressed && !plainTried.has(index)) {
       verdictDue=true;
       later(()=>loadLine(offset,true));
       return;
@@ -203,16 +211,18 @@ window.DanboPlayer = (() => {
     setPhase('error',current.urls.length>1 ? '所有线路均未能播放，可重试或返回更换片源' : '当前线路未能播放，可重试或返回更换片源');
     show();focus(toggle);
   }
-  function watchStall() {
-    clearTimeout(stallTimer);
+  function stopWatching() {clearTimeout(watchTimer);watchTimer=0;}
+  function watchProgress() {
+    stopWatching();
     const ticket=generation;
-    stallTimer=setTimeout(()=>{
-      if(!current || ticket!==generation || video.paused || failed)return;
-      // With nowhere else to go, reconnect the same line from the frozen frame.
-      if(current.urls.length<2 && reconnects<2) {reconnects++;loadLine(position(),plainTried.has(index));return;}
-      attempted.clear();attempted.add(index);
+    watchTimer=setTimeout(()=>{
+      watchTimer=0;
+      if(!current || ticket!==generation || failed || phase==='paused' || video.ended || document.hidden)return;
+      if(current.urls.length===1 && reconnects<2 && !(tuned && !progressed && !plainTried.has(index))) {
+        reconnects++;loadLine(position(),plainTried.has(index));return;
+      }
       failure();
-    },22000);
+    },progressed ? 22000 : 25000);
   }
 
   // ---- Seeking ----
@@ -267,7 +277,7 @@ window.DanboPlayer = (() => {
   function openPanel(title,rows,choose,anchor,tiles) {
     $('panel-title').textContent=title;panelAnchor=anchor;
     panelList.replaceChildren();panelList.classList.toggle('tiles',!!tiles);
-    let active=null;
+    let active=null,preferred=null;
     for(const row of rows) {
       const item=document.createElement('button');
       item.type='button';
@@ -276,10 +286,11 @@ window.DanboPlayer = (() => {
       item.setAttribute('aria-pressed',String(!!row.active));
       item.onclick=()=>{closePanel();choose(row.value);};
       if(row.active)active=item;
+      if(row.focus)preferred=item;
       panelList.appendChild(item);
     }
     panel.hidden=false;clearTimeout(hideTimer);controls.classList.remove('inactive');
-    const first=active || panelList.firstChild;
+    const first=active || preferred || panelList.firstChild;
     focus(first);
     if(first && first.scrollIntoView)first.scrollIntoView({block:'center'});
   }
@@ -291,16 +302,22 @@ window.DanboPlayer = (() => {
     });
     openPanel('线路',rows,switchLine,lineButton);
   }
-  function openEpisodes() {
+  function openEpisodes(page) {
     const list=current && current.episodes;
     if(!list)return;
-    // A long-running series lists the stretch around the episode being watched.
-    const from=Math.max(0,Math.min(list.index-36,list.labels.length-144)),to=Math.min(list.labels.length,from+144);
+    const size=48,pages=Math.ceil(list.labels.length/size);
+    if(!Number.isInteger(page))page=Math.floor(list.index/size);
+    const from=page*size,to=Math.min(list.labels.length,from+size);
     const rows=[];
-    for(let i=from;i<to;i++)rows.push({label:list.labels[i],value:i,active:i===list.index});
-    const compact=rows.every(r=>r.label.length<=7);
-    openPanel('选集',rows,i=>{
+    if(pages>1)rows.push({label:'切换分组',value:-1});
+    for(let i=from;i<to;i++)rows.push({label:list.labels[i],value:i,active:i===list.index,focus:i===from});
+    const compact=rows.every(r=>r.label.length<=7), title=pages>1 ? '选集 · '+(from+1)+'–'+to : '选集';
+    openPanel(title,rows,i=>{
       if(!current || i===list.index)return;
+      if(i===-1) {
+        const ranges=Array.from({length:pages},(_,n)=>({label:(n*size+1)+'–'+Math.min((n+1)*size,list.labels.length),value:n,active:n===page}));
+        openPanel('选择集数范围',ranges,openEpisodes,episodeButton,true);return;
+      }
       const run=current.onEpisode;
       hold('正在准备 '+list.labels[i]+'…');run(i);
     },episodeButton,compact);
@@ -400,7 +417,7 @@ window.DanboPlayer = (() => {
   function togglePlay() {
     if(!current)return;
     hideUpNext();
-    if(video.error || failed){attempted.clear();plainTried.clear();loadLine(position());}
+    if(video.error || failed){attempted.clear();plainTried.clear();reconnects=0;loadLine(position());}
     else if(video.paused)play(); else video.pause();
     show();
   }
@@ -463,12 +480,8 @@ window.DanboPlayer = (() => {
   layer.onmousemove=()=>{if(current)show();};
   video.addEventListener('error',failure);
   video.addEventListener('loadedmetadata',()=>{
-    if(!current)return;
-    ready=true;clearTimeout(startTimer);
-    // Two lines in a row that only play untuned mean this set does not take the tuned request.
-    if(tuned)rejected=0;
-    else if(verdictDue && ++rejected>=2)tuningOff=true;
-    verdictDue=false;
+    if(!current || failed)return;
+    ready=true;
     showSource();restore();refreshTracks();paint(true);
   });
   video.addEventListener('canplay',restore);
@@ -476,36 +489,46 @@ window.DanboPlayer = (() => {
   video.addEventListener('progress',()=>paint(false));
   video.addEventListener('seeked',()=>{
     if(ready && resumeAt && Math.abs(video.currentTime-resumeAt)<1)resumeAt=0;
+    lastProgress=Number(video.currentTime) || 0;
     paint(true);
   });
   video.addEventListener('playing',()=>{
-    if(!current || !ready)return;
-    clearTimeout(stallTimer);
+    if(!current || !ready || failed)return;
     if(handedStart) {restore();handedStart=0;}
-    restore();setPhase('playing','');lastSecond=-1;paint(true);save(true);show();
+    restore();setPhase('playing','');lastSecond=-1;lastProgress=Number(video.currentTime) || 0;
+    if(!watchTimer)watchProgress();
+    paint(true);save(true);show();
   });
   video.addEventListener('pause',()=>{
-    if(!current || !ready || failed || video.ended)return;
-    clearTimeout(stallTimer);setPhase('paused','');save(true);show();
+    if(!current || !video.paused || failed || video.ended)return;
+    stopWatching();setPhase('paused','');save(true);show();
   });
   video.addEventListener('waiting',()=>{
-    if(!current || video.error || failed)return;
-    if(ready) {setPhase('buffering','');watchStall();}
+    if(!current || video.error || failed || phase==='paused')return;
+    if(ready)setPhase('buffering','');
     lastSecond=-1;show();
   });
   video.addEventListener('timeupdate',()=>{
-    if(ready) {
-      const time=position();
-      if(time!==lastProgress) {
-        lastProgress=time;clearTimeout(stallTimer);
-        if(phase==='buffering' && !video.paused && !resumeAt)setPhase('playing','');
+    if(current && ready && !failed && !resumeAt && !video.paused && !video.ended && !video.seeking) {
+      const time=Number(video.currentTime) || 0, delta=time-lastProgress;
+      lastProgress=time;
+      if(delta>0) {
+        if(!progressed) {
+          if(tuned)rejected=0;
+          else if(verdictDue && ++rejected>=2)tuningOff=true;
+          verdictDue=false;progressed=true;
+        }
+        stableSeconds+=Math.min(delta,1);
+        if(stableSeconds>=8) {attempted.clear();attempted.add(index);reconnects=0;stableSeconds=0;}
+        watchProgress();
+        if(phase==='buffering')setPhase('playing','');
       }
     }
     paint(false);save(false);
   });
   video.addEventListener('ended',()=>{
     if(!current)return;
-    lastPosition=video.currentTime;resumeAt=0;clearTimeout(stallTimer);save(true);
+    lastPosition=video.currentTime;resumeAt=0;stopWatching();save(true);
     setPhase('ended','');
     if(current.next)countdown(); else {show();focus(toggle);}
   });
@@ -514,7 +537,7 @@ window.DanboPlayer = (() => {
   }
   document.addEventListener('visibilitychange',()=>{
     if(!current)return;
-    if(document.hidden) {save(true);video.pause();} else show();
+    if(document.hidden) {stopWatching();save(true);video.pause();} else show();
   });
   return {open,close,hold,togglePlay,seek,switchLine,show,handleKey,back:goBack,isOpen:()=>!!(current || held),
     scope:()=>!panel.hidden ? panel : !upNext.hidden ? upNext : controls,

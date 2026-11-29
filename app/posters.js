@@ -27,8 +27,8 @@ window.DanboPosterLoader=(()=>{
     r.score=score;r.good=ratio>=.49 && ratio<=.84 && image.naturalWidth>=150;
     r.img.src=url;r.frame.classList.add('ready');r.frame.classList.remove('missing');
     if(r.onShow)r.onShow(image);
-    // A poster close to 2:3 fills its frame. A wide still is shown whole over a soft matte.
-    const useMatte=Math.abs(Math.log(ratio/(2/3)))>.2;
+    // Fill visible margins behind the uncropped artwork with its own colours.
+    const useMatte=Math.abs(Math.log(ratio/(2/3)))>.065;
     r.frame.classList.toggle('matted',useMatte);
     if(useMatte) {
       if(!r.matte) {

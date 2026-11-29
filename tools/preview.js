@@ -25,12 +25,25 @@ const bridge=`window.WebOSServiceBridge=class {
 };`;
 
 http.createServer((request,response)=>{
-    const url=new URL(request.url,'http://localhost');
+    let url,name;
+    try {
+        url=new URL(request.url,'http://localhost');
+        name=url.pathname==='/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
+        if(name.includes('\0'))throw Error();
+    } catch (_) {response.writeHead(400);response.end('Invalid path');return;}
     if(url.pathname.startsWith('/__luna/')) {
+        if(request.method!=='POST') {response.writeHead(405,{Allow:'POST'});response.end();return;}
         const method=url.pathname.slice(8);
-        let body='';
-        request.on('data',chunk=>{body+=chunk;});
+        const chunks=[];let size=0;
+        request.on('data',chunk=>{
+            if(response.writableEnded)return;
+            size+=chunk.length;
+            if(size>65536) {chunks.length=0;response.writeHead(413);response.end();return;}
+            chunks.push(chunk);
+        });
         request.on('end',()=>{
+            if(response.writableEnded)return;
+            const body=Buffer.concat(chunks).toString('utf8');
             const reply=data=>{response.writeHead(200,{'Content-Type':types['.json']});response.end(JSON.stringify(data));};
             if(!Object.prototype.hasOwnProperty.call(catalog,method))return reply({returnValue:false,errorText:'没有这个方法。'});
             Promise.resolve().then(()=>catalog[method](body ? JSON.parse(body) : {})).then(
@@ -42,7 +55,6 @@ http.createServer((request,response)=>{
     if(url.pathname==='/__bridge.js') {
         response.writeHead(200,{'Content-Type':types['.js']});response.end(bridge);return;
     }
-    const name=url.pathname==='/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
     const file=path.join(root,name);
     if(!file.startsWith(root+path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
         response.writeHead(404);response.end('Not found');return;

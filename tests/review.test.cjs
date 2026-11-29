@@ -61,7 +61,22 @@ test('saved identity survives a source change and distinguishes remakes, seasons
 
 // A stand-in for the page: every element records what the player does to it.
 function player(globals={}){
-    const elements=new Map(),timers=[];
+    const elements=new Map(),timers=[],pending=new Map();
+    let now=0;
+    function setTimer(fn,ms) {
+        const id=timers.push(fn);
+        pending.set(id,{at:now+ms,fn});
+        return id;
+    }
+    function advance(ms) {
+        const end=now+ms;
+        while(pending.size) {
+            const [id,timer]=[...pending].sort((a,b)=>a[1].at-b[1].at)[0];
+            if(timer.at>end)break;
+            pending.delete(id);now=timer.at;timer.fn();
+        }
+        now=end;
+    }
     function node() {
         const classes=new Set(),attrs={},kids=[];
         return {classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)},
@@ -77,8 +92,8 @@ function player(globals={}){
     }
     get('player-panel').hidden=true;get('up-next').hidden=true;
     const env=run('app/player.js',{window:{...globals},document:{getElementById:get,createElement:node,addEventListener(){}},
-        setTimeout:fn=>timers.push(fn),clearTimeout(){}});
-    return {player:env.window.DanboPlayer,get,video:get('video'),timers};
+        setTimeout:setTimer,clearTimeout:id=>pending.delete(id)});
+    return {player:env.window.DanboPlayer,get,video:get('video'),timers,advance};
 }
 
 test('switching playback URLs restores the current position and never saves a transitional zero',()=>{
@@ -392,4 +407,64 @@ test('a live channel fails over to its other addresses and steps between channel
     v.duration=Infinity;v.events.loadedmetadata();v.events.playing();
     assert(p.handleKey({keyCode:33}));assert(p.handleKey({keyCode:34}));assert.deepEqual(steps,[1,-1]);
     assert(p.handleKey({keyCode:417}));assert.equal(v.currentTime,0);p.close();
+});
+
+test('metadata and repeated waiting events cannot postpone failover or recycle stalled lines',async()=>{
+    const {player:p,video:v,advance}=player();
+    p.open({urls:['https://example.org/a.mp4','https://example.org/b.mp4']});
+    v.events.loadedmetadata();advance(20000);v.events.waiting();advance(5000);await Promise.resolve();
+    assert.equal(p.state().index,1);
+    v.events.loadedmetadata();v.events.playing();advance(23000);v.events.playing();advance(2000);await Promise.resolve();
+    assert.equal(p.state().phase,'error');p.close();
+});
+
+test('a frozen clock after real playback recovers from that position without a waiting event',async()=>{
+    const {player:p,video:v,advance}=player();
+    p.open({urls:['https://example.org/a.mp4','https://example.org/b.mp4']});
+    v.events.loadedmetadata();v.events.playing();v.currentTime=32;v.events.timeupdate();
+    advance(21000);v.events.timeupdate();advance(1000);await Promise.resolve();
+    assert.equal(p.state().index,1);v.events.loadedmetadata();assert.equal(v.currentTime,32);
+    v.paused=true;v.events.pause();advance(60000);assert.equal(p.state().phase,'paused');p.close();
+});
+
+test('single-line timeout retries and the manual retry have independent budgets',async()=>{
+    const {player:p,video:v,advance}=player();let loads=0;
+    v.load=()=>{loads++;v.currentTime=0;};
+    p.open({urls:['https://example.org/a.mp4']});
+    for(let i=0;i<3;i++){v.events.loadedmetadata();advance(25000);}
+    assert.equal(loads,3);assert.equal(p.state().phase,'error');
+    p.togglePlay();advance(25000);assert.equal(loads,5);p.close();
+});
+
+test('a short native checkpoint is preserved when the pipeline initially reports zero',()=>{
+    const {player:p,video:v}=player({PalmSystem:{}}),saved=[];
+    p.open({urls:['https://example.org/show.mp4'],start:8,onProgress:n=>saved.push(n)});
+    v.events.loadedmetadata();v.events.timeupdate();v.events.playing();
+    assert.equal(v.currentTime,8);assert(!saved.includes(0));p.close();
+});
+
+test('a measured fixed HLS rendition keeps its own native size and can still resume',async()=>{
+    const {player:p,video:v,get}=player({PalmSystem:{}});
+    const item={urls:['https://example.org/known.m3u8'],specs:[{width:1920,height:1080,adaptive:false}]};
+    p.open(item);assert.equal(v.firstChild,undefined);assert.equal(v.src,item.urls[0]);
+    v.videoWidth=1920;v.videoHeight=1080;v.events.loadedmetadata();
+    assert.equal(get('player-source').textContent,'实播 1920×1080');p.close();
+    p.open({...item,start:40});const options=request(v.firstChild).option;
+    assert.equal(options.transmission.playTime.start,40000);assert.equal(options.adaptiveStreaming,undefined);p.close();
+});
+
+test('adaptive HLS keeps the measured maximum and identifies the pipeline output size',()=>{
+    const {player:p,video:v,get}=player({PalmSystem:{}});
+    p.open({urls:['https://example.org/adaptive.m3u8'],specs:[{width:1280,height:720,adaptive:true}]});
+    const cap=request(v.firstChild).option.adaptiveStreaming;assert.equal(cap.maxWidth,1280);assert.equal(cap.maxHeight,720);
+    v.videoWidth=1280;v.videoHeight=720;v.events.loadedmetadata();assert.equal(get('player-source').textContent,'管线输出 1280×720');p.close();
+});
+
+test('the in-player episode picker can reach the last episode from the first group',()=>{
+    const {player:p,get}=player(),selected=[];
+    p.open({urls:['https://example.org/e1.mp4'],episodes:{labels:Array.from({length:1321},(_,i)=>'第'+(i+1)+'集'),index:0},onEpisode:i=>selected.push(i)});
+    get('episodes-open').onclick();get('panel-list').kids[0].onclick();
+    assert.equal(get('panel-list').kids.length,28);get('panel-list').kids.at(-1).onclick();
+    const final=get('panel-list').kids.at(-1);assert.equal(final.firstChild.textContent,'第1321集');final.onclick();
+    assert.deepEqual(selected,[1320]);p.close();
 });
