@@ -41,7 +41,7 @@ fi
 jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and (.prerelease == false)' "$tmp/release.json" >/dev/null
 
 verify_asset() {
-    local artifact=$1 asset_name asset_id
+    local artifact=$1 expected_digest=${2:-} asset_name asset_id
     asset_name=$(basename "$artifact")
     asset_id=$(gh api "$release/assets" | jq -r --arg name "$asset_name" '.[] | select(.name == $name) | .id')
     if [[ -z "$asset_id" && "$mode" == publish ]]; then
@@ -50,18 +50,27 @@ verify_asset() {
     fi
     [[ -n "$asset_id" ]] || { echo "Release is missing $asset_name" >&2; exit 1; }
     gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$asset_id" > "$tmp/download"
-    cmp "$artifact" "$tmp/download"
-    sha256sum "$artifact"
+    if [[ -n "$expected_digest" ]]; then
+        echo "$expected_digest  $tmp/download" | sha256sum --check
+    else
+        cmp "$artifact" "$tmp/download"
+        sha256sum "$artifact"
+    fi
 }
 verify_asset "$ipk"
 verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_z7x.apk"
 verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_tcl-65a400-pro.apk"
 if [[ -f samsung/build.cjs ]]; then
-    node samsung/build.cjs "$tmp"
     widget="garage-vault-tv_${RELEASE_TAG#v}_samsung-q60r_unsigned.wgt"
     expected=$(sed -nE 's/^v[0-9.]+ Samsung Q60R WGT \(unsigned\) · SHA-256 `([0-9a-f]{64})`$/\1/p' README.md)
-    echo "$expected  $tmp/$widget" | sha256sum --check
-    verify_asset "$tmp/$widget"
+    [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo 'Missing Samsung WGT checksum' >&2; exit 1; }
+    if [[ "$mode" == publish ]]; then
+        node samsung/build.cjs "$tmp"
+        echo "$expected  $tmp/$widget" | sha256sum --check
+        verify_asset "$tmp/$widget"
+    else
+        verify_asset "$tmp/$widget" "$expected"
+    fi
 fi
 
 if [[ "$mode" == publish ]]; then

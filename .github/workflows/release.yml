@@ -45,21 +45,34 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Rebuild Android and verify the signed APK
+      - name: Build both Android profiles and their test APKs
         working-directory: android
         run: |
           npm ci
           ./gradlew --no-daemon assembleRelease assembleDebugAndroidTest
-          version=$(node -p "require('../app/appinfo.json').version")
-          python3 verify-apk.py build/outputs/apk/release/GarageVaultTV-release-unsigned.apk "../dist/garage-vault-tv_${version}_z7x.apk"
-      - name: Rebuild and verify the TCL 65A400 Pro APK
-        working-directory: android
-        run: |
           ./gradlew --no-daemon -PtvProfile=tcl-65a400-pro assembleRelease assembleDebugAndroidTest
-          version=$(node -p "require('../app/appinfo.json').version")
-          python3 verify-apk.py build/tcl-65a400-pro/outputs/apk/release/GarageVaultTV-release-unsigned.apk "../dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
-      - name: Check the packages and all README checksums
-        run: node tools/release.js check
+      - name: Check source changes since the published version
+        id: source
+        if: github.ref_type != 'tag' && inputs.release_tag == ''
+        shell: bash
+        run: |
+          tag="refs/tags/v$(node -p "require('./app/appinfo.json').version")"
+          if git show-ref --verify --quiet "$tag" && ! git diff --quiet "$tag" HEAD -- app service android samsung; then
+            git merge-base --is-ancestor "$tag" HEAD
+            # The download links still describe the tagged release while new code is under review.
+            node tools/release.js check-readme
+            fields='^v[0-9.]+ .* · SHA-256 '
+            diff -u <(git show "${tag}:README.md" | grep -E "$fields" | sort) <(grep -E "$fields" README.md | sort)
+            node tools/package.js "$RUNNER_TEMP"
+            echo 'unreleased=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify signed APKs, release packages and README checksums
+        if: steps.source.outputs.unreleased != 'true'
+        run: |
+          version=$(node -p "require('./app/appinfo.json').version")
+          python3 android/verify-apk.py android/build/outputs/apk/release/GarageVaultTV-release-unsigned.apk "dist/garage-vault-tv_${version}_z7x.apk"
+          python3 android/verify-apk.py android/build/tcl-65a400-pro/outputs/apk/release/GarageVaultTV-release-unsigned.apk "dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
+          node tools/release.js check
       - name: Check the requested release on main
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         env:
@@ -137,7 +150,7 @@ jobs:
           fi
           node tools/release.js tag "$RUNNER_TEMP/release-notes.md"
           git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG:refs/tags/$TAG"
-      - name: Publish the checked packages and verify all three downloads
+      - name: Publish the checked packages and verify all four downloads
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
