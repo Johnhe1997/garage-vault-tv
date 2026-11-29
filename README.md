@@ -1,78 +1,166 @@
-# 蛋蛋不语 TV · LG webOS 个人移植版
+# Garage Vault TV · 车房宝库 TV 版
 
-版本 0.7.0。应用左上角显示「车房宝库」和 Rockstar Games 的 R★ 标志。应用 ID 为 `com.local.danbotv`，可直接覆盖升级，观看历史、收藏和各栏目的筛选条件都会保留。界面针对 LG 遥控器设计，视频交给电视的原生播放器。[首页标志原图](https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png)
+用 LG 遥控器浏览电影、剧集、综艺和直播，选好节目后直接在电视上播放。
 
-## 使用
+Browse films, series, variety shows and live TV with an LG remote. Playback runs on the TV’s native webOS media player. The on-screen interface is in Simplified Chinese.
 
-- 顶栏依次是首页、电影、剧集、综艺、片库、直播，右侧是搜索和「我的」。方向键移动焦点，确定键进入。在页面里按返回键先回到顶栏，在首页顶栏再按一次退出应用。
-- 首页上方轮换展示当日热门电影，「立即观看」直接开始播放。下方依次是继续观看、热门电影、热播剧集、口碑榜单等横排片单，每排末尾可以查看全部。没看完的节目在「继续观看」里带有进度条，选中即从上次的位置续播。
-- 首页焦点停在影片上时，背景显示该片的横版宣传图或剧照。快速翻过的影片会跳过取图。找不到横图时，使用同一部影片的海报，卡片始终保留完整竖图。
-- 电影、剧集、综艺各有热门、榜单和全部三个分页。选项少的条件直接排在页面上，例如排序、地区和榜单。类型、年代、平台等较长的条件收在右侧的「筛选」面板里，选好后按「查看结果」。每个分页分别记住上次的条件。
-- 片库汇集全部 15 个点播渠道，可按分类、题材、地区和年份组合筛选，右上角可以查看各渠道本次返回的收录量。搜索同时查询开放关键词搜索的渠道，并保留最近搜索。茅台仅开放目录浏览，其节目仍出现在片库中。
-- 海报墙没有翻页按钮，焦点接近末尾时自动读取后面的节目。条件较窄时可以选「继续检索」，个别渠道超时可以单独重试。
-- 打开节目后，电视会从各渠道查找同一作品。默认开启「画质优先」：比较同一集在各片源的播放清单、文件规格和明确标出的画质，在这台 4K 电视可用的线路中优先分辨率，同档再比较 HDR、帧率、默认音轨的声道和码率。标题下方的标记显示当前选用线路的规格。「片源」一排可以手动指定渠道，选「自动」恢复画质优先。提前按播放会短暂等待还在返回的规格。
-- 长剧按每组 48 集分组。播放中打开「选集 → 切换分组」也可以跳到任意一集。上次看到的那一集带有标记。
-- 「我的」里是观看历史和收藏。直播另有两份频道表，可按分组浏览。
-- 点播和直播依赖片源当时的可用线路，以及电视支持的编码。Android 专用网盘登录、动态插件和专用网页解析器仍需 Android 版。
+[简体中文](#简体中文) · [English](#english) · [下载 v0.7.0 / Download IPK][ipk] · [来源 / Credits](#credits)
 
-### 播放时的遥控器操作
+v0.7.0 IPK · SHA-256 `283409cee43a0eb351503f7273d5003c8411cf89057b7e731b4610817c3c9bc5`
 
-| 按键 | 作用 |
-| --- | --- |
-| 确定 | 暂停或继续，同时显示控制栏 |
-| 左、右 | 快退或快进。连续按会合并成一次跳转，按住不放时步长从 10 秒加大到 30 秒、60 秒 |
-| 上、下 | 显示控制栏。直播时切换到上一个或下一个频道 |
-| 返回 | 先收起控制栏或面板，再按一次退出播放 |
-| 播放、暂停、停止、快退、快进 | 与遥控器上的标记一致 |
+## 简体中文
 
-控制栏里可以从头播放、播放下一集、选集、切换线路。片源带有多条音轨或字幕时，会出现「音轨」和「字幕」。一集播完后倒数 8 秒自动播放下一集，倒数期间可以取消。标题下的「实播」显示固定线路的播放器尺寸。自适应线路或设置过分辨率上限的 HLS 另标「管线输出」，C2 的这个读数可能包含缩放。
+### 安装到 LG 电视
 
-### 播放内核
-
-视频由电视自带的媒体管线解码，这是在 webOS 上保留 4K、HDR、杜比视界和环绕声的途径。0.6.0 按 LG 的 `mediaOption` 文档调整了向管线提交播放请求的方式：
-
-- LG 的 HLS 自适应参数默认上限为 1920 × 1080。已知尺寸的固定高清线路直接交给电视。自适应清单按已知的最高规格请求起播，未知尺寸的 HLS 保留 4K 上限。
-- 续播位置随请求一起交给管线，从对应的分片直接开始。此前是先从片头载入再跳转。
-- 这类请求若被电视拒绝，同一地址会改用普通方式再试一次。连续两条线路都只能用普通方式播放时，本次运行不再使用上述参数。
-- 起播 25 秒内进度未前移，或播放中连续 22 秒没有进展，会带着当前进度换到同一版本的下一条线路。只有一条线路时原地重连，连续最多两次。直播频道同样会依次尝试它的备用地址。
-
-电视的管线仅支持 1 倍速播放，所以没有倍速选项。[mediaOption 参数](https://webostv.developer.lge.com/develop/guides/mediaoption-parameter) · [用 mediaOption 续播](https://webostv.developer.lge.com/develop/guides/resuming-media-with-mediaoption) · [流媒体协议与限制](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm)
-
-0.6.1 在 LG C2 上实测了搜索、自动选源、续播和手动换线。Blender 开放电影《Charge》实播 3840×1608，从约 32 秒续播后切到 1720×720，进度继续前移。《福尔摩斯二世》自动选中 1080p 的魔都线路，实播 1920×1080。也在电视上验证了旧版筛选的继承、分页失败后重试以及连续空页后继续检索。
-
-## 数据
-
-首页优先使用内置横图与片单提供的剧照。缺图时根据豆瓣条目编号查询 Wikidata，只在对应唯一 IMDb 编号时取图。《可能的爱》和《峡湾》使用相应编号的 MetaHub 横图，《DB》取自 FIRST 影展，两部《灵魂摆渡》取自爱奇艺的影片专辑。[Wikidata 豆瓣电影编号](https://www.wikidata.org/wiki/Property:P4529) · [《可能的爱》横图](https://images.metahub.space/background/medium/tt37803364/img) · [《峡湾》横图](https://images.metahub.space/background/medium/tt35410859/img) · [FIRST《DB》](https://www.firstfilm.org.cn/movies/film-library/db/) · [爱奇艺《公主之梦》](https://www.iq.com/album/灵魂摆渡-公主之梦-2026-hg4cee2dm0?lang=zh_cn) · [爱奇艺《天女之梦》](https://www.iq.com/album/灵魂摆渡-天女之梦-2026-lexbhlabt8?lang=zh_cn)
-
-栏目下的筛选名称、取值和排列顺序来自发布者配置里的 `csp_Douban` 扩展。热门片单与榜单保留公开归档的顺序、评分和更新日期。打开栏目时应用检查近期归档。安装包另附一份标有日期的片单，供资料源暂时断开时使用。[发布者配置](https://danboxingqiu.cn/config.json) · [豆瓣榜单数据归档](https://github.com/artmono/cinephile-douban)
-
-原有的「电影筛选」和「电视筛选」使用豆瓣公开片库。「全部片库」直接读取各点播渠道，优先按渠道原生分类翻页，再检查条目中的地区、年份和题材。缺少对应标签的节目可能仅在较宽的条件下出现。部分常用节目的海报内置于安装包。[豆瓣选电影](https://movie.douban.com/explore) · [豆瓣选剧集](https://movie.douban.com/tv/)
-
-### 新增渠道
-
-- iKun 是综合影视目录。接口地址选自 GitHub 上发布的普通影视源列表。[LunaTV-config 片源配置](https://github.com/hafrey1/LunaTV-config/blob/d5e484a40869d035dfb43b5c852da0240d8694c4/jingjian.json)
-- 经典电影档案接入互联网档案馆 Feature Films 中标有 1890 至 1929 年、提供 MP4 的公开影像。普雷林格纪录影像单独收录该档案馆的工业、教育和生活纪录片。节目支持原名搜索，部分经典影片另附常用中文片名。[Feature Films](https://archive.org/details/feature_films) · [Prelinger Archives](https://archive.org/details/prelinger) · [Internet Archive 开源客户端](https://github.com/jjjake/internetarchive)
-- Blender 开放电影读取 Blender Studio 官方频道，包含独立动画、预告和制作花絮，可用原名搜索。播放器读取发布者提供的自适应画质与 MP4 版本。[官方片单](https://video.blender.org/c/blender_open_movies/videos) · [PeerTube 开源项目](https://github.com/Chocobozzz/PeerTube)
-
-部分早期电影的档案缩略图是横幅剧照。安装包按片名和发行年份匹配三张原版竖海报。[歌剧魅影](https://commons.wikimedia.org/wiki/File:The_Phantom_of_the_Opera_%281925_film%29.jpg) · [海底两万里](https://commons.wikimedia.org/wiki/File:Poster_-_20%2C000_Leagues_under_the_Sea_%281916%29.jpg) · [福尔摩斯二世](https://commons.wikimedia.org/wiki/File:Sherlock_jr_poster.jpg)
-
-## 打包与安装
-
-界面、片库和播放器在 0.4.0 的检查见[《0.4.0 审计与验证记录》](AUDIT-0.4.0.md)。在本目录运行 `node --test tests/review.test.cjs` 可以离线复测片源分页、跨源匹配、海报、播放进度、画质选择，以及播放请求、自动换线、快进合并和连播。
-
-`node tools/preview.js` 会在电脑上打开同一套界面，地址是 `http://127.0.0.1:8787`。片单和详情由本目录的目录服务代码提供，方向键、回车和 Esc 对应遥控器的方向、确定和返回。
-
-`node tools/package.js` 会在 `dist/` 生成安装包并给出 SHA-256，不需要 LG 的命令行工具，文件按原样打包。也可以照旧用 `ares-package app service -o dist`。
-
-在装有 LG webOS CLI 的电脑上安装。将 `myTV` 换成已通过 LG Developer Mode 配对的电视名。
+1. 在电视和电脑上完成开发者模式配对。两台设备接入同一网络，在电视的 **Developer Mode** 中启用开发者模式，重启后打开 **Key Server**。电脑使用 LG webOS CLI。下文以 `myTV` 为已配对的电视名。[LG 官方配对指南][devmode]
+2. 下载 v0.7.0 安装包，在下载目录打开终端。如果已克隆仓库，先进入 `dist/`。[下载 IPK][ipk] · [历史安装包][dist]
+3. 将 `myTV` 换成自己的电视名，执行以下命令。
 
 ```sh
-ares-install -d myTV dist/com.local.danbotv_0.7.0_all.ipk
+ares-install -d myTV ./com.local.danbotv_0.7.0_all.ipk
 ares-launch -d myTV com.local.danbotv
 ```
 
-需要退回上一版时，安装 `dist/` 里的 `com.local.danbotv_0.6.1_all.ipk` 即可。
+在 LG 应用列表中找 **蛋蛋不语 TV**，这是 v0.7.0 安装包登记的名称。打开后，首页左上角显示 **车房宝库**。从旧版覆盖安装时，同一应用 ID `com.local.danbotv` 会沿用原有的观看历史、收藏和筛选条件。
 
-更新安装包内置片单时，可先用 `node tools/update-snapshot.js YYYY-MM-DD` 读取指定日期已发布的数据。日常使用和自动读取新片单均在电视上完成。
+侧载应用依赖有效的开发者会话。可在电视的 Developer Mode 中查看剩余时间，并在到期前点 **EXTEND** 续期。[LG 会话说明][devmode]
 
-上游项目为 [z234009184/DanboTV](https://github.com/z234009184/DanboTV/tree/41b6481d203623e75a56c181aa43128ffca89801)，应用图标来自该版本。移植版代码按 [GNU AGPL v3](LICENSE) 提供。影视海报来自对应节目资料提供方。《灵魂摆渡·公主梦》使用出品方公开的竖版海报。[长信传媒发行公告](https://ghyculturemedia.com/%e3%80%8a%e7%81%b5%e9%ad%82%e6%91%86%e6%b8%a1%e3%80%8b%e6%b5%ae%e7%94%9f%e6%a2%a6%e7%b3%bb%e5%88%97%e7%ac%ac%e4%b8%89%e9%83%a8%e4%bb%8a%e6%97%a5%e4%b8%8a%e7%ba%bf-%e9%95%bf%e4%bf%a1/?lang=cn)
+### 找片与播放
+
+- **首页**根据焦点切换横版宣传图或剧照，缺图时使用同一部影片的海报。卡片显示完整竖版海报。选「继续观看」可从上次的位置续播。
+- **片库**逐页读取 15 个点播渠道，可组合筛选类别、题材、地区和年份。各热门榜单只展示当期入选的作品。搜索会查询开放关键词检索的渠道，茅台的节目可在片库按分类浏览。直播页另有两份频道表。[片源配置][sources]
+- **画质优先**会比较同一集的播放清单、文件规格和片源标注，优先选电视可解码的最高已知分辨率，再比较 HDR、帧率、音轨和码率。可在「片源」手动指定渠道，选「自动」恢复。实际画质取决于片源、编码和电视能力。
+- **选集与换线**支持每组 48 集的长剧、带进度切线、音轨和字幕选择。下一集在 8 秒倒计时后自动播放，可取消。单条线路停滞时最多重连两次，多条线路则尝试同一版本的备选地址。
+
+| 遥控器 | 浏览时 | 播放时 |
+| --- | --- | --- |
+| 方向键 | 在海报、筛选和操作按钮间移动焦点 | 左右每次快退或快进 10 秒，长按逐步加到 30 和 60 秒。上下显示控制栏，直播时切换频道 |
+| 确定 / OK | 打开所选项目 | 播放或暂停 |
+| 返回 | 从片单回到顶栏，再从其他栏目的顶栏回到首页。在首页顶栏按下可退出 | 先收起打开的面板或控制栏，再按一次退出播放 |
+
+### webOS 适配与实测
+
+界面使用 HTML、CSS 和 JavaScript，按遥控器方向键设计焦点顺序。随包安装的 JavaScript 服务通过 Luna 接收片库和搜索请求，归并同一作品的候选线路。界面将选中的 HLS 或 MP4 线路交给电视原生播放器。Android 版的网盘登录、动态插件和专用网页解析器依赖 Android 运行时。[界面源码][app] · [目录服务][service] · [LG 播放协议][protocols]
+
+播放器通过 LG 的 `mediaOption` 设置自适应视频的分辨率上限与续播位置。若起播 25 秒仍无进度，或播放中连续 22 秒无进展，播放器会尝试恢复。4K、HDR、杜比视界和环绕声的输出取决于片源和电视支持的格式。[LG 媒体参数][media-option] · [LG 续播指南][resume]
+
+| 项目 | 实测结果 |
+| --- | --- |
+| 测试设备 | LG OLED48C2PCA（C2），开发者模式安装。应用界面分辨率为 1920 × 1080，视频由电视单独解码。其他型号的兼容性有待实机验证。 |
+| 播放与续播 | C2 播放 Blender 的《Charge》时画面为 3840 × 1608，从约 32 秒处续播并切到 1720 × 720 后，进度继续前移。《福尔摩斯二世》自动选中 1920 × 1080 线路。自适应 HLS 标成「管线输出」的数值可能包含电视缩放。 |
+| 遥控响应 | v0.7.0 与上一版对比，同样的 102 次方向键操作中，按键处理耗时中位数从 5.6 ms 降到 2.1 ms，帧间隔的第 95 百分位从 66.7 ms 降到 33.4 ms。[真机审计记录][audit] · [版本标签][tags] |
+
+### 本地开发
+
+在仓库根目录使用 Node.js。可先运行离线回归，再启动桌面预览。浏览器打开 `http://127.0.0.1:8787`，用方向键、回车和 Esc 模拟遥控器。视频解码与 HDR 效果需在电视上验证。
+
+```sh
+node --test tests/review.test.cjs
+node tools/preview.js
+```
+
+运行 `node tools/package.js` 会在 `dist/` 生成 IPK 并打印 SHA-256。要更新包内备用片单，运行 `node tools/update-snapshot.js YYYY-MM-DD`，日期选用数据源已发布的一天。
+
+## English
+
+### Install on an LG TV
+
+1. Connect the TV and computer to the same network. Enable **Developer Mode** on the TV, restart it, then enable **Key Server** and pair the TV with the LG webOS CLI. The commands below use `myTV` as the device name. [LG pairing guide][devmode]
+2. Download the v0.7.0 package and open a terminal in the download directory. From a local checkout, use the `dist/` directory. [Download the IPK][ipk] · [Previous packages][dist]
+3. Replace `myTV` with your paired device name and run these commands.
+
+```sh
+ares-install -d myTV ./com.local.danbotv_0.7.0_all.ipk
+ares-launch -d myTV com.local.danbotv
+```
+
+Look for **蛋蛋不语 TV** in the LG launcher. That is the launcher title embedded in v0.7.0. The app opens to **车房宝库** (Garage Vault). Installing over an earlier version keeps the same app ID, `com.local.danbotv`, along with watch history, favorites and saved filters.
+
+Sideloaded apps rely on an active Developer Mode session. Check the time remaining on the TV and select **EXTEND** before it expires. [LG session guide][devmode]
+
+### Browse and play
+
+- **Home** shows a landscape still or promotional image for the focused title. If a still is unavailable, Home uses that title’s poster. Poster cards keep the full portrait image. Select **继续观看** (Continue Watching) to resume.
+- **Library** (片库) pages through 15 on-demand catalogs and filters by category, genre, region and year. The charts show a dated selection. Search queries the providers that support keyword lookup. Maotai titles are available through category browsing. Live TV has two separate channel lists. [Provider configuration][sources]
+- **Automatic source selection** compares the available playlists, file metadata and labeled quality for the same episode. It prioritizes the highest known resolution the TV can decode, then HDR, frame rate, audio and bitrate. Use **片源** (Source) to choose a provider or **自动** (Auto) to restore automatic selection. Playback quality depends on the stream, codec and TV.
+- **Playback controls** include episode groups of 48, switching streams at the current position, and audio or subtitle selection when the stream provides them. The next episode starts after a cancelable eight-second countdown. A stalled stream can switch to another URL for the same edition or retry a single URL up to twice.
+
+| Remote button | While browsing | During playback |
+| --- | --- | --- |
+| Direction pad | Move between posters, filters and actions | Left/right seek in 10-second steps, increasing to 30 and 60 seconds when held. Up/down shows the controls or changes live channels. |
+| OK | Open the selected item | Play or pause |
+| Back | Return from a listing to the top bar. From another tab, press again to reach Home. Press Back in the Home navigation to exit. | Close the open panel or controls, then press again to leave the player. |
+
+### webOS adaptation and device testing
+
+The HTML, CSS and JavaScript interface is designed for directional navigation. A bundled JavaScript service receives catalog and search requests over Luna and matches streams for the same title across providers. The interface passes the selected HLS or MP4 stream to the TV’s native player. The Android edition’s cloud-drive sign-in, dynamic plugins and custom web parsers require its Android runtime. [App source][app] · [Catalog service][service] · [LG streaming protocols][protocols]
+
+The player uses LG’s `mediaOption` to set an adaptive video resolution limit and a resume position. It attempts recovery after 25 seconds without progress at startup or 22 seconds during playback. Output in 4K, HDR, Dolby Vision or surround sound depends on the formats supported by the source and the TV. [LG media options][media-option] · [LG resume guide][resume]
+
+| Area | Observed on hardware |
+| --- | --- |
+| Device | LG OLED48C2PCA (C2) in Developer Mode. The interface renders at 1920 × 1080. The TV decodes video on a separate native playback surface. Device testing to date covers this model. |
+| Playback and resume | Blender’s *Charge* played at 3840 × 1608. Playback resumed around 32 seconds and continued after a switch to 1720 × 720. Automatic selection played *Sherlock Jr.* at 1920 × 1080. On adaptive HLS, the **管线输出** (pipeline output) reading can include scaling. |
+| Navigation | Across the same 102 directional inputs, median key-handling time fell from 5.6 ms to 2.1 ms in v0.7.0. The 95th-percentile frame interval fell from 66.7 ms to 33.4 ms. [Hardware audit, in Chinese][audit] · [Version tags][tags] |
+
+### Local development
+
+Run the offline tests and start the desktop preview from the repository root using Node.js. Open `http://127.0.0.1:8787` and use the arrow keys, Enter and Esc. Use the TV to check native decoding and HDR output.
+
+```sh
+node --test tests/review.test.cjs
+node tools/preview.js
+```
+
+Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 checksum. To refresh the bundled fallback charts, run `node tools/update-snapshot.js YYYY-MM-DD` with a date published by the data source.
+
+## Credits
+
+| 中文用途 | How the source is used | 来源 / Source |
+| --- | --- | --- |
+| Android 上游项目与应用启动图标。webOS 版单独实现电视界面、目录服务和播放控制。 | DanboTV is the upstream Android project and the source of the launcher icon. The TV interface, catalog service and playback controls are implemented for webOS in this repository. | [z234009184/DanboTV at `41b6481`][upstream] |
+| 豆瓣筛选项来自发布者配置中的 `csp_Douban`。片单使用豆瓣条目与带日期的榜单归档，包内附有备用快照。 | Filter names and values come from the publisher’s `csp_Douban` configuration. Douban supplies title metadata. The rankings archive supplies dated lists, also bundled as a fallback. | [发布者配置 / Publisher configuration][publisher] · [豆瓣电影 / Douban Film][douban-film] · [豆瓣剧集 / Douban TV][douban-tv] · [artmono/cinephile-douban][charts] |
+| 点播与直播的接口在仓库配置中列明。iKun 的目录地址取自 LunaTV-config。 | The checked-in configuration lists on-demand providers and live channel lists. The iKun catalog endpoint comes from LunaTV-config. | [service/sources.json][sources] · [hafrey1/LunaTV-config at `d5e484a`][luna] |
+| 经典电影、普雷林格纪录影像与 Blender 开放电影。 | Internet Archive supplies early feature films and the Prelinger collection. Blender Studio publishes its open films on its PeerTube channel. | [Feature Films][archive-films] · [Prelinger Archives][prelinger] · [Blender Open Movies][blender] |
+| 缺少横图时，用 Wikidata 核对豆瓣与 IMDb 编号，从 MetaHub 获取剧照。 | Wikidata maps Douban titles to IMDb IDs for MetaHub backdrop lookups. | [Wikidata P4529][wikidata] · [MetaHub《可能的爱》][metahub-love] · [MetaHub《峡湾》][metahub-fjord] |
+| 内置的宣传图取自 FIRST 影展、爱奇艺影片专辑和长信传媒发行公告。 | Bundled promotional artwork comes from FIRST, the films’ iQIYI pages and GHY Culture & Media. | [FIRST《DB》][first] · [爱奇艺《公主之梦》][iq-princess] · [爱奇艺《天女之梦》][iq-dream] · [GHY Culture & Media][ghy] |
+| 三张经典电影竖版海报来自维基共享资源。 | Wikimedia Commons hosts the original poster scans for these three films. | [The Phantom of the Opera][phantom] · [20,000 Leagues Under the Sea][leagues] · [Sherlock Jr.][sherlock] |
+| 首页 R★ 标志来自 Rockstar Games。 | The header uses the Rockstar Games R★ mark. | [Rockstar Games favicon][rockstar] |
+
+## License · 许可证
+
+本项目的代码采用 GNU Affero General Public License v3。影片、节目资料、海报及商标的权利归各自权利人。
+
+The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
+
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/blob/v0.7.0/dist/com.local.danbotv_0.7.0_all.ipk?raw=true
+[dist]: dist/
+[tags]: https://github.com/Johnhe1997/garage-vault-tv/tags
+[app]: app/
+[service]: service/
+[sources]: service/sources.json
+[audit]: AUDIT-0.4.0.md
+[devmode]: https://webostv.developer.lge.com/develop/getting-started/developer-mode-app
+[protocols]: https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm
+[media-option]: https://webostv.developer.lge.com/develop/guides/mediaoption-parameter
+[resume]: https://webostv.developer.lge.com/develop/guides/resuming-media-with-mediaoption
+[upstream]: https://github.com/z234009184/DanboTV/tree/41b6481d203623e75a56c181aa43128ffca89801
+[publisher]: https://danboxingqiu.cn/config.json
+[douban-film]: https://movie.douban.com/explore
+[douban-tv]: https://movie.douban.com/tv/
+[charts]: https://github.com/artmono/cinephile-douban
+[luna]: https://github.com/hafrey1/LunaTV-config/blob/d5e484a40869d035dfb43b5c852da0240d8694c4/jingjian.json
+[archive-films]: https://archive.org/details/feature_films
+[prelinger]: https://archive.org/details/prelinger
+[blender]: https://video.blender.org/c/blender_open_movies/videos
+[wikidata]: https://www.wikidata.org/wiki/Property:P4529
+[metahub-love]: https://images.metahub.space/background/medium/tt37803364/img
+[metahub-fjord]: https://images.metahub.space/background/medium/tt35410859/img
+[first]: https://www.firstfilm.org.cn/movies/film-library/db/
+[iq-princess]: https://www.iq.com/album/灵魂摆渡-公主之梦-2026-hg4cee2dm0?lang=zh_cn
+[iq-dream]: https://www.iq.com/album/灵魂摆渡-天女之梦-2026-lexbhlabt8?lang=zh_cn
+[phantom]: https://commons.wikimedia.org/wiki/File:The_Phantom_of_the_Opera_%281925_film%29.jpg
+[leagues]: https://commons.wikimedia.org/wiki/File:Poster_-_20%2C000_Leagues_under_the_Sea_%281916%29.jpg
+[sherlock]: https://commons.wikimedia.org/wiki/File:Sherlock_jr_poster.jpg
+[ghy]: https://ghyculturemedia.com/%e3%80%8a%e7%81%b5%e9%ad%82%e6%91%86%e6%b8%a1%e3%80%8b%e6%b5%ae%e7%94%9f%e6%a2%a6%e7%b3%bb%e5%88%97%e7%ac%ac%e4%b8%89%e9%83%a8%e4%bb%8a%e6%97%a5%e4%b8%8a%e7%ba%bf-%e9%95%bf%e4%bf%a1/?lang=cn
+[rockstar]: https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png
