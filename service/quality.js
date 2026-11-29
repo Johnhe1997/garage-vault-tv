@@ -18,7 +18,7 @@ function number(value,max) {
     const n=Number(value);
     return Number.isFinite(n) && n>0 && n<=max ? n : 0;
 }
-function specification(raw={}) {
+function specification(raw={},preferredHeight=0) {
     const width=number(raw.width,32768),height=number(raw.height,32768);
     const fps=number(raw.fps,1000),bitrate=number(raw.bitrate,1000000000);
     const codecs=String(raw.codecs || ''),range=String(raw.range || '').toUpperCase();
@@ -31,6 +31,8 @@ function specification(raw={}) {
     const channels=number(raw.channels,32),atmos=!!raw.atmos;
     const pixels=height*(width || Math.round(height*16/9));
     const bits=[resolution,Math.round(pixels/100),hdr==='杜比视界'?2:hdr?1:0,Math.round(fps*100),atmos?1:0,channels,Math.round(bitrate/1000)];
+    // On a 1080p projector prefer a known stream within the panel resolution.
+    if(preferredHeight)bits.unshift(resolution>0 && resolution<=preferredHeight ? 1 : 0);
     const rank=(unsupported?'0':'2')+bits.map(n=>String(n).padStart(8,'0')).join('');
     const label=[width && height && Math.abs(height-resolution)>16 ? width+'×'+height : height?height+'p':'',
         hdr,fps?Number(fps.toFixed(2))+' fps':'',atmos?'杜比全景声':channels?channels+' 声道':'',bitrate>=100000?Number((bitrate/1000000).toFixed(1))+' Mbps':''].filter(Boolean).join(' · ');
@@ -48,7 +50,7 @@ function attributes(line) {
     for(const m of line.matchAll(/(?:^|,)([A-Z0-9-]+)=("[^"]*"|[^,]*)/g))fields[m[1]]=m[2].replace(/^"|"$/g,'');
     return fields;
 }
-function master(body,base) {
+function master(body,base,preferredHeight=0) {
     const lines=body.trim().split(/\r?\n/).map(x=>x.trim());
     if(lines[0]!=='#EXTM3U')return {failed:true};
     const dependent=lines.some(l=>/^#EXT-X-(?:MEDIA:|SESSION-KEY:|DEFINE:|CONTENT-STEERING:|SESSION-DATA:)/.test(l));
@@ -71,7 +73,7 @@ function master(body,base) {
         const audio=groups.get(a.AUDIO) || [],primary=audio.find(r=>r.DEFAULT==='YES') || (audio.length===1?audio[0]:null);
         const channels=(primary?.CHANNELS || '').split('/');
         const q=specification({width:size?.[1],height:size?.[2],fps:a['FRAME-RATE'],channels:channels[0],atmos:channels.includes('JOC'),
-            bitrate:Number(a['AVERAGE-BANDWIDTH']) || a.BANDWIDTH,codecs:a.CODECS,range:a['VIDEO-RANGE']});
+            bitrate:Number(a['AVERAGE-BANDWIDTH']) || a.BANDWIDTH,codecs:a.CODECS,range:a['VIDEO-RANGE']},preferredHeight);
         if(q.unsupported)continue;
         const adaptive=dependent || !!(a.AUDIO || a.VIDEO || a.SUBTITLES || a['CLOSED-CAPTIONS'] && a['CLOSED-CAPTIONS']!=='NONE' || line.includes('{$'));
         if(!best || q.rank>best.spec.rank)best={spec:q,url:adaptive?'':uri,adaptive};
@@ -87,10 +89,12 @@ function master(body,base) {
 }
 // Read the video track's display dimensions from a fast-start MP4 or fMP4 init.
 function mp4Size(bytes) {
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const fourCC=offset=>String.fromCharCode(...bytes.subarray(offset,offset+4));
     function boxes(start,end) {
         const result=[];
         for(let i=start;i+8<=end;) {
-            const length=bytes.readUInt32BE(i),type=bytes.toString('ascii',i+4,i+8);
+            const length=view.getUint32(i),type=fourCC(i+4);
             if(length<8)break;
             const last=Math.min(i+length,end);
             result.push({type,start:i+8,end:last,full:i+length<=end});
@@ -105,8 +109,8 @@ function mp4Size(bytes) {
         const header=children.find(b=>b.type==='tkhd' && b.full && b.end-b.start>=84),media=children.find(b=>b.type==='mdia');
         if(!header || !media)continue;
         const handler=boxes(media.start,media.end).find(b=>b.type==='hdlr' && b.end-b.start>=12);
-        if(!handler || bytes.toString('ascii',handler.start+8,handler.start+12)!=='vide')continue;
-        const width=bytes.readUInt32BE(header.end-8)>>>16,height=bytes.readUInt32BE(header.end-4)>>>16;
+        if(!handler || fourCC(handler.start+8)!=='vide')continue;
+        const width=view.getUint32(header.end-8)>>>16,height=view.getUint32(header.end-4)>>>16;
         if(width && height)return {width,height};
     }
     return null;
@@ -116,11 +120,11 @@ async function fileSize(url,deadline) {
         try{return mp4Size((await readMedia(url,deadline,'header')).body);}catch(_){return null;}
     },Boolean);
 }
-async function inspect(url,deadline) {
-    return cached('media-quality:'+url,300000,async()=>{
+async function inspect(url,deadline,preferredHeight) {
+    return cached('media-quality:'+preferredHeight+':'+url,300000,async()=>{
         try {
-            const doc=await readMedia(url,deadline),p=master(doc.body,doc.url);
-            if(p.init){const size=await fileSize(p.init,deadline);if(size)p.spec=specification(size);}
+            const doc=await readMedia(url,deadline),p=master(doc.body,doc.url,preferredHeight);
+            if(p.init){const size=await fileSize(p.init,deadline);if(size)p.spec=specification(size,preferredHeight);}
             return p;
         } catch(_){return {failed:true};}
     },r=>!r.failed);
@@ -140,12 +144,12 @@ function selectEpisode(track,wanted) {
     if(i<0){const k=episodeKey(wanted);i=track.episodes.findIndex(e=>episodeKey(e.label)===k);}
     return i;
 }
-async function summarize(data,wanted) {
+async function summarize(data,wanted,preferredHeight=0) {
     const tracks=(data.tracks || []).filter(t=>t.episodes.length),target=wanted || tracks[0]?.episodes[0].label || '';
     const items=[],deadline=Date.now()+6500;
     for(const [track,t] of tracks.entries()) {
         const episode=selectEpisode(t,target);if(episode<0)continue;
-        const e=t.episodes[episode],q=specification(t.spec || declared(t.name+' '+e.label));
+        const e=t.episodes[episode],q=specification(t.spec || declared(t.name+' '+e.label),preferredHeight);
         items.push({track,episode,label:e.label,name:t.name,edition:e.edition || '',url:e.url,spec:q,marked:!t.spec && !!q.height});
     }
     let cursor=0;
@@ -157,17 +161,17 @@ async function summarize(data,wanted) {
             if(!/\.m3u8$/i.test(path)) {
                 if((!item.spec.height || item.marked) && /\.(?:mp4|m4v|mov)$/i.test(path)) {
                     const size=await fileSize(item.url,until);
-                    if(size){item.spec=specification(size);item.marked=false;}
+                    if(size){item.spec=specification(size,preferredHeight);item.marked=false;}
                 }
                 continue;
             }
-            const p=await inspect(item.url,until);
+            const p=await inspect(item.url,until,preferredHeight);
             if(p.failed){item.failed=true;continue;}
             if(p.unsupported){item.spec.unsupported=true;continue;}
             if(p.spec) {
                 if(!p.spec.height && item.spec.height) {
                     const hint=item.spec;
-                    item.spec=specification({height:hint.height,width:hint.width,fps:p.spec.fps || hint.fps,bitrate:p.spec.bitrate});
+                    item.spec=specification({height:hint.height,width:hint.width,fps:p.spec.fps || hint.fps,bitrate:p.spec.bitrate},preferredHeight);
                 } else {item.spec=p.spec;item.marked=false;}
                 item.adaptive=!!p.adaptive;
                 if(p.url && p.url!==item.url){item.master=item.url;item.url=p.url;}

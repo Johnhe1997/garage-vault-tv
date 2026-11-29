@@ -1,14 +1,30 @@
 # Garage Vault TV · 车房宝库 TV 版
 
-在 LG 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
+在极米 Z7X 投影仪或 LG 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
 
-Open **Garage Vault** on your LG TV to browse films, series, variety shows and live TV with the remote. Playback runs on the native webOS media player. The on-screen interface is in Simplified Chinese.
+Open **Garage Vault** on an XGIMI Z7X projector or an LG TV to browse films, series, variety shows and live TV with the remote. The player uses the media pipeline on the device. The on-screen interface is in Simplified Chinese.
 
-[简体中文](#简体中文) · [English](#english) · [下载安装包 / Download IPK][ipk] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
+[简体中文](#简体中文) · [English](#english) · [极米 Z7X APK][apk] · [LG webOS IPK][ipk] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
 
-v0.7.2 IPK · SHA-256 `2f994933acbace8ed20e2589285c6909738b55136c4c6036a57b0bffdefe82e6`
+v0.8.0 Z7X APK · SHA-256 `f5a1e2ad84d3b286b01179b09da0d6e7f70f787b313eeb72632a30aad5f747a3`
+
+v0.8.0 IPK · SHA-256 `9e2842c57ab0148df2170fb83250907f6527d5ac3a82837facf3534724caadc7`
 
 ## 简体中文
+
+### 安装到极米 Z7X
+
+1. 下载签名 APK，复制到 U 盘，插入投影仪。[下载极米 Z7X 安装包][apk]
+2. 在极米的文件管理器中打开 APK，按系统提示确认安装。在「我的应用」打开 **车房宝库**。USB 安装入口以本机 GMUI 固件为准。
+3. 已经通过 ADB 授权连接投影仪的用户也可以在下载目录运行以下命令。以后用同一签名的新版覆盖安装可以保留本机收藏和观看进度。
+
+```sh
+adb install -r ./garage-vault-tv_0.8.0_z7x.apk
+```
+
+APK 面向 Android 9（API 28）及以上版本，使用系统 WebView 和 Android 媒体解码。界面、15 个点播目录、两份直播配置和备用榜单都在包内，联网即可使用。对于可单独选择的已知清晰度，自动选线优先匹配 1080p，带独立音轨的自适应清单由播放器自行选择码率。[Z7X 固件机型记录][z7x] · [Android TV 桌面规范][android-tv]
+
+在 Android 9 ARM64 模拟器（WebView 66）上，正式签名 APK 已通过安装、电视桌面入口、方向键、确定、返回，以及 H.264/AAC MP4 和 HLS 测试。两种测试视频都从指定进度起播，支持暂停和退出。Z7X 真机上的 GMUI 安装、遥控器和影音输出仍待实测。
 
 ### 安装到 LG 电视
 
@@ -17,7 +33,7 @@ v0.7.2 IPK · SHA-256 `2f994933acbace8ed20e2589285c6909738b55136c4c6036a57b0bffd
 3. 将 `myTV` 换成自己的电视名，执行安装命令。
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.7.2_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.8.0_all.ipk
 ```
 
 安装完成后，在 LG 主页找到黄色 **R★** 图标，打开 **车房宝库**。覆盖安装会沿用电视上已有的观看历史、收藏和筛选条件。
@@ -39,7 +55,7 @@ ares-install -d myTV ./garage-vault-tv_0.7.2_all.ipk
 
 ### webOS 适配与实测
 
-界面使用 HTML、CSS 和 JavaScript，按遥控器方向键设计焦点顺序。随包安装的 JavaScript 服务通过 Luna 接收片库和搜索请求，归并同一作品的候选线路。界面将选中的 HLS 或 MP4 线路交给电视原生播放器。Android 版的网盘登录、动态插件和专用网页解析器依赖 Android 运行时。[界面源码][app] · [目录服务][service] · [LG 播放协议][protocols]
+界面使用 HTML、CSS 和 JavaScript，按遥控器方向键设计焦点顺序。随包安装的 JavaScript 服务通过 Luna 接收片库和搜索请求，归并同一作品的候选线路。界面将选中的 HLS 或 MP4 线路交给电视原生播放器。上游 Android 参考项目另有网盘登录、动态插件和专用网页解析器。[界面源码][app] · [目录服务][service] · [LG 播放协议][protocols]
 
 播放器通过 LG 的 `mediaOption` 设置自适应视频的分辨率上限与续播位置。若起播 25 秒仍无进度，或播放中连续 22 秒无进展，播放器会尝试恢复。4K、HDR、杜比视界和环绕声的输出取决于片源和电视支持的格式。[LG 媒体参数][media-option] · [LG 续播指南][resume]
 
@@ -59,15 +75,31 @@ node tools/preview.js
 
 运行 `node tools/package.js` 会在 `dist/` 生成 IPK 并打印 SHA-256。要更新包内备用片单，运行 `node tools/update-snapshot.js YYYY-MM-DD`，日期选用数据源已发布的一天。
 
+Android 构建使用 JDK 17、Node.js 及 Android SDK 35（Build Tools 35.0.0）。设置 `ANDROID_HOME`，在 `android/` 运行 `npm ci` 和 `./gradlew assembleDebug` 生成可安装的调试版。连接测试设备后，`./gradlew connectedDebugAndroidTest` 验证遥控器与播放。
+
 ### 维护与发布
 
 维护者在同一次变更中更新中英文的功能说明、安装步骤和来源。电视上验证过的型号和结果记在「webOS 适配与实测」，每个版本的变更说明收录在 GitHub Releases。[维护约定](AGENTS.md) · [版本记录][releases]
 
-正式发版时，将应用和服务的版本号改为相同的新版本，运行 `node tools/release.js prepare` 生成 IPK，并同步本页的校验值、下载链接和两处安装命令。提交源码、文档和安装包后，运行 `node tools/release.js publish <发布说明文件>` 将 `main` 和附注标签一同推送。GitHub Actions 会核对带标签的源码、发布对应 IPK，并下载附件校验。维护者确认任务成功后，用同一安装包升级电视。[发布工作流][workflow]
+正式发版时，将应用和服务的版本号改为相同的新版本，在 `android/` 运行 `./gradlew assembleRelease` 和 `bash sign-release.sh` 签名，再在仓库根目录运行 `node tools/release.js prepare` 生成 IPK 并更新两份安装包的下载信息。提交源码、文档和安装包后，运行 `node tools/release.js publish <发布说明文件>` 将 `main` 和附注标签一同推送。GitHub Actions 会核对带标签的源码、发布 APK 和 IPK，并下载两份附件校验。维护者确认任务成功后，用同一安装包升级电视。[发布工作流][workflow]
 
-也可通过已授权的 GitHub 客户端把发布提交同步到 `main`，在 Actions 的 **Run workflow** 选择 `main`，填入 `vX.Y.Z` 和双语发布说明。工作流会建立附注标签并完成同样的发布校验。留空版本号会执行只读检查。[从 GitHub 发版][workflow]
+发布 PR 若同时更新应用版本并包含 `releases/vX.Y.Z.md` 双语说明，合并后会自动发布两份安装包。也可通过已授权的 GitHub 客户端把发布提交同步到 `main`，在 Actions 的 **Run workflow** 选择 `main`，填入 `vX.Y.Z` 和双语发布说明。工作流会建立附注标签并完成同样的发布校验。留空版本号会执行只读检查。[从 GitHub 发版][workflow]
 
 ## English
+
+### Install on an XGIMI Z7X
+
+1. Download the signed APK, copy it to a USB drive and plug it into the projector. [Download the Z7X APK][apk]
+2. Open the APK in the projector’s file manager, confirm the system installation prompt and select **Garage Vault** under My Apps. USB installation options vary by GMUI firmware.
+3. If the projector already has an authorized ADB connection, you can also run the following command from the download directory. Upgrades signed with the same key retain favorites and watch progress on the device.
+
+```sh
+adb install -r ./garage-vault-tv_0.8.0_z7x.apk
+```
+
+The APK targets devices running Android 9 (API 28) or later and uses the system WebView and Android media decoders. The interface, 15 on-demand catalog configurations, two live channel lists and fallback charts ship inside the APK. Online sources require internet access. Automatic source selection prefers known streams that fit a 1080p display. The player selects the bitrate for adaptive masters with separate audio. [Z7X firmware report][z7x] · [Android TV launcher requirements][android-tv]
+
+On an Android 9 ARM64 emulator with WebView 66, the signed APK passed installation, TV launcher, D-pad, OK and Back checks. H.264/AAC MP4 and HLS test clips both started from a saved offset and passed pause and exit checks. GMUI installation, the physical remote and audiovisual output on an actual Z7X still need hardware testing.
 
 ### Install on an LG TV
 
@@ -76,7 +108,7 @@ node tools/preview.js
 3. Replace `myTV` with your paired device name and run the install command.
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.7.2_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.8.0_all.ipk
 ```
 
 After installation, select the yellow **R★** icon labeled **Garage Vault** on LG Home. An in-place upgrade preserves watch history, favorites and saved filters on the TV.
@@ -98,7 +130,7 @@ Sideloaded apps rely on an active Developer Mode session. Check the time remaini
 
 ### webOS adaptation and device testing
 
-The HTML, CSS and JavaScript interface is designed for directional navigation. A bundled JavaScript service receives catalog and search requests over Luna and matches streams for the same title across providers. The interface passes the selected HLS or MP4 stream to the TV’s native player. The Android edition’s cloud-drive sign-in, dynamic plugins and custom web parsers require its Android runtime. [App source][app] · [Catalog service][service] · [LG streaming protocols][protocols]
+The HTML, CSS and JavaScript interface is designed for directional navigation. A bundled JavaScript service receives catalog and search requests over Luna and matches streams for the same title across providers. The interface passes the selected HLS or MP4 stream to the TV’s native player. The upstream Android reference project separately implements cloud-drive sign-in, dynamic plugins and custom web parsers. [App source][app] · [Catalog service][service] · [LG streaming protocols][protocols]
 
 The player uses LG’s `mediaOption` to set an adaptive video resolution limit and a resume position. It attempts recovery after 25 seconds without progress at startup or 22 seconds during playback. Output in 4K, HDR, Dolby Vision or surround sound depends on the formats supported by the source and the TV. [LG media options][media-option] · [LG resume guide][resume]
 
@@ -118,18 +150,21 @@ node tools/preview.js
 
 Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 checksum. To refresh the bundled fallback charts, run `node tools/update-snapshot.js YYYY-MM-DD` with a date published by the data source.
 
+Android builds use JDK 17, Node.js and Android SDK 35 with Build Tools 35.0.0. Set `ANDROID_HOME`, enter `android/`, run `npm ci` and `./gradlew assembleDebug` to generate an installable debug APK. With a test device connected, run `./gradlew connectedDebugAndroidTest` to check the remote and player.
+
 ### Maintenance and releases
 
 Update both language sections when features, installation steps or sources change. Record device models and observed results under “webOS adaptation and device testing.” Each release has its own bilingual notes on GitHub. [Maintainer guide](AGENTS.md) · [Release history][releases]
 
-For a release, set the app and service manifests to the same new version. Run `node tools/release.js prepare` to build the IPK and refresh the checksum, download link and both install commands. Commit the source, docs and package, then run `node tools/release.js publish <notes-file>` to push `main` and its annotated tag together. GitHub Actions checks the tagged source, publishes the IPK and downloads the attachment for verification. Once the workflow passes, install that same package on the TV. [Release workflow][workflow]
+For a release, set the app and service manifests to the same new version. Run `./gradlew assembleRelease` and `bash sign-release.sh` in `android/`. At the repository root, run `node tools/release.js prepare` to build the IPK and refresh download details for both packages. Commit the source, docs and package, then run `node tools/release.js publish <notes-file>` to push `main` and its annotated tag together. GitHub Actions checks the tagged source, publishes both packages and downloads both assets for verification. Once the workflow passes, install that same package on the TV. [Release workflow][workflow]
 
-You can also sync the release commit to `main` with an authorized GitHub client, then select **Run workflow** on `main` and enter `vX.Y.Z` and bilingual release notes. Actions creates the annotated tag and follows the same publication checks. Leave the version blank for a read-only check. [Publish from GitHub][workflow]
+Merging a release PR that changes the version and includes bilingual notes in `releases/vX.Y.Z.md` publishes both packages automatically. You can also sync the release commit to `main` with an authorized GitHub client, then select **Run workflow** on `main` and enter `vX.Y.Z` and bilingual release notes. Actions creates the annotated tag and follows the same publication checks. Leave the version blank for a read-only check. [Publish from GitHub][workflow]
 
 ## Credits
 
 | 中文用途 | How the source is used | 来源 / Source |
 | --- | --- | --- |
+| 极米版的网络传输与旧版 WebView 兼容。 | The projector APK uses OkHttp for catalog requests and core-js for older WebViews. | [OkHttp](https://square.github.io/okhttp/) · [core-js](https://github.com/zloirock/core-js) |
 | Android 版为功能设计提供参考。本项目为 webOS 实现电视界面、目录服务及播放控制。 | The Android project informed the feature design. This repository implements the webOS interface, catalog service and playback controls. | [Android 源码 / Upstream at `41b6481`][upstream] |
 | 豆瓣筛选项来自发布者配置中的 `csp_Douban`。片单使用豆瓣条目与带日期的榜单归档，包内附有备用快照。 | Filter names and values come from the publisher’s `csp_Douban` configuration. Douban supplies title metadata. The rankings archive supplies dated lists, also bundled as a fallback. | [发布者配置 / Publisher configuration][publisher] · [豆瓣电影 / Douban Film][douban-film] · [豆瓣剧集 / Douban TV][douban-tv] · [artmono/cinephile-douban][charts] |
 | 点播与直播的接口在仓库配置中列明。iKun 的目录地址取自 LunaTV-config。 | The checked-in configuration lists on-demand providers and live channel lists. The iKun catalog endpoint comes from LunaTV-config. | [service/sources.json][sources] · [hafrey1/LunaTV-config at `d5e484a`][luna] |
@@ -145,7 +180,10 @@ You can also sync the release commit to `main` with an authorized GitHub client,
 
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
-[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.7.2/garage-vault-tv_0.7.2_all.ipk
+[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.8.0/garage-vault-tv_0.8.0_z7x.apk
+[z7x]: https://github.com/pengchujin/aerial-tv/issues/107
+[android-tv]: https://developer.android.com/training/tv/get-started/create
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.8.0/garage-vault-tv_0.8.0_all.ipk
 [releases]: https://github.com/Johnhe1997/garage-vault-tv/releases
 [workflow]: https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml
 [app]: app/

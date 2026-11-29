@@ -15,3 +15,11 @@ novacom-devices.json
 *.ipk
 /dist/*
 !/dist/garage-vault-tv_[0-9]*.[0-9]*.[0-9]*_all.ipk
+
+/android/.gradle/
+/android/build/
+/android/local.properties
+*.jks
+*.keystore
+*.p12
+!/dist/garage-vault-tv_[0-9]*.[0-9]*.[0-9]*_z7x.apk

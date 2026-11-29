@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+def appInfo = new groovy.json.JsonSlurper().parse(file('../app/appinfo.json'))
+def parts = appInfo.version.tokenize('.').collect { it.toInteger() }
+android {
+    namespace 'com.local.danbotv'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId appInfo.id
+        minSdk 28
+        targetSdk 35
+        versionCode parts[0] * 1000000 + parts[1] * 1000 + parts[2]
+        versionName appInfo.version
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes.release.vcsInfo.include = false
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/web/assets')
+    sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/web/res')
+}
+def webAssets = tasks.register('buildWebAssets', Exec) {
+    inputs.dir '../app'
+    inputs.dir '../service'
+    inputs.dir 'web'
+    inputs.files 'package.json', 'package-lock.json'
+    outputs.dir layout.buildDirectory.dir('generated/web')
+    commandLine 'node', 'web/build.cjs'
+}
+tasks.named('preBuild').configure { dependsOn webAssets }
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+}
