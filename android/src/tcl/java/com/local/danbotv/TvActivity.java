@@ -22,7 +22,6 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
-import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -117,7 +116,7 @@ public final class TvActivity extends CatalogActivity {
         selector.setParameters(selector.buildUponParameters()
             .setViewportSize(3840, 2160, false).setMaxVideoSize(3840, 2160)
             .setExceedVideoConstraintsIfNecessary(false).setExceedRendererCapabilitiesIfNecessary(false));
-        player = new ExoPlayer.Builder(this, new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+        player = new ExoPlayer.Builder(this, new TclRenderersFactory(this))
             .setTrackSelector(selector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(new DefaultHttpDataSource.Factory().setUserAgent("GarageVaultTV/" + BuildConfig.VERSION_NAME)))

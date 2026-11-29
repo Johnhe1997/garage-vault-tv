@@ -18,7 +18,7 @@ Garage Vault TV is a Simplified Chinese app for browsing films, series and live 
 <details>
 <summary>安装包校验值 / SHA-256 checksums</summary>
 
-v0.10.1 TCL 65A400 Pro APK · SHA-256 `6534d04c8568327d22a4b6b7fd74ce158f4b6f21838a60332cd3b5123fea4ada`
+v0.10.1 TCL 65A400 Pro APK · SHA-256 `0abaa8167a3f632e2f9fd0917bba665e6856429db9f1668b59fe52df6978821d`
 
 v0.10.1 Z7X APK · SHA-256 `a047c65ea499713a0d3ced21a7db8d1c5cbaf56613acf3f892339cbd61c7222c`
 

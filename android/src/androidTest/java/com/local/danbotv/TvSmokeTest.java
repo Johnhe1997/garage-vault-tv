@@ -95,6 +95,8 @@ public class TvSmokeTest {
         fail(expression + "  " + js("({phase:window.GarageVaultPlayer && GarageVaultPlayer.state(),focus:document.activeElement.outerHTML.slice(0,100)})"));
     }
     @Test public void remoteAndCatalog() throws Exception {
+        // Home moves focus to the featured film once the initial catalog arrives.
+        waitFor("!!document.querySelector('[data-key=hero-play]')");
         assertEquals("15", js("GarageVaultPlatform.catalog('sources',{}).sites.length"));
         js("document.querySelector('[data-tab=home]').focus()");
         device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
@@ -169,6 +171,15 @@ public class TvSmokeTest {
             if (file.endsWith(".m3u8")) assertEquals("3840", js("document.getElementById('video').videoWidth"));
             js("GarageVaultPlayer.close()");
         }
+    }
+
+    // Both MP4 dimension fields report 853 x 480. The H.264 sequence header specifies 854 x 480.
+    @Test public void decodesAvcWhenTheMp4RoundsItsWidthDown() throws Exception {
+        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(InstrumentationRegistry.getArguments().getString("tvProfile")));
+        String url = JSONObject.quote(media.url("/rounded-width.mp4").toString());
+        js("GarageVaultPlayer.open({title:'AVC',urls:[" + url + "]})");
+        waitFor("GarageVaultPlayer.state().phase === 'playing'");
+        expectColor(Color.RED, 0);
     }
 
     @Test public void audioOnlyMovieLineFallsBackToVideo() throws Exception {
