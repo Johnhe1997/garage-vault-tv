@@ -1,0 +1,35 @@
+/* Keep the native video plane directly behind the transparent web controls. */
+body.tcl-playing, body.tcl-playing #player { background:transparent; }
+body.tcl-playing #ambient, body.tcl-playing #shell { visibility:hidden; }
+
+/* The backdrop scrolls with the title it belongs to. Interactive content stays 5% inside the panel. */
+body.with-detail main { padding-top:0; overflow-anchor:none; }
+.detail { padding-top:0; }
+.detail-banner {
+    position:relative; isolation:isolate; overflow:hidden;
+    margin:0 calc(0rem - var(--gutter)); padding:5vh var(--gutter) 1.6rem;
+    background:#0c1018;
+}
+.detail-banner #ambient { position:absolute; top:0; right:0; bottom:0; left:0; transform:none; z-index:-1; }
+.detail-banner #backdrop { width:100%; height:100%; }
+.detail-banner #backdrop .still { width:100%; height:100%; object-fit:cover; object-position:50% 35%; }
+#backdrop .poster-fallback { display:none; }
+body.vivid .detail-banner #ambient::after {
+    background:linear-gradient(90deg,rgba(8,12,18,.94),rgba(8,12,18,.67) 43%,rgba(8,12,18,.20) 80%),
+        linear-gradient(0deg,#0c1018,transparent 40%);
+}
+.detail-hero {
+    grid-template-columns:minmax(0,1fr) 15rem; align-items:center;
+    min-height:30rem; gap:3.2rem; margin-top:.8rem;
+}
+.detail-art { align-self:center; min-width:0; }
+.detail-art .art { border-radius:.65rem; box-shadow:0 .7rem 2rem rgba(0,0,0,.45); }
+.detail-copy h1 { font-size:2.9rem; overflow-wrap:break-word; }
+.detail-copy .synopsis { -webkit-line-clamp:2; }
+.detail-copy .meta { max-height:3em; overflow:hidden; }
+.detail-copy .source-status {
+    min-height:2.9em; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+}
+.detail-copy .actions { margin-top:1rem; }
+.detail-copy .meta > span { max-width:100%; overflow:hidden; }
+.detail .strip { scroll-padding:0 var(--gutter); }

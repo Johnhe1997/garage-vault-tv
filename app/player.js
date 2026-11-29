@@ -144,6 +144,7 @@ window.GarageVaultPlayer = (() => {
   // ---- Starting and recovering a line ----
   function restore() {
     if(!current || !ready || !resumeAt || !Number.isFinite(video.duration) || video.duration<=0)return;
+    if(video.canSeek===false){resumeAt=0;lastPosition=Number(video.currentTime)||0;return;}
     const target=Math.min(resumeAt,Math.max(0,video.duration-1));
     // A stream handed its start position opens on the segment that contains it.
     const reached=handedStart ? video.currentTime>=Math.max(target-12,target*.85) && video.currentTime<target+3 : Math.abs(video.currentTime-target)<1;
@@ -165,12 +166,12 @@ window.GarageVaultPlayer = (() => {
   }
   function loadLine(offset,plain) {
     generation++;attempted.add(index);ready=false;failed=false;pendingSeek=null;
-    stopTimers();
+    stopTimers();burst=0;lastNudge=0;
     resumeAt=current.live?0:Math.max(0,Number(offset)||0);lastPosition=resumeAt;lastSecond=-1;
     progressed=false;lastProgress=resumeAt;stableSeconds=0;
     const url=current.urls[index],type=kind(url),ticket=generation;
     const request=onTelevision && !plain && !tuningOff && type ? pipelineOptions(type,resumeAt,current.specs?.[index]) : null;
-    outputSizeOnly=type==='hls' && !!(current.specs?.[index]?.adaptive || request?.option.adaptiveStreaming);
+    outputSizeOnly=!video.nativeVideoSize && type==='hls' && !!(current.specs?.[index]?.adaptive || request?.option.adaptiveStreaming);
     tuned=!!request;handedStart=request && request.option.transmission ? resumeAt : 0;
     if(plain)plainTried.add(index);else verdictDue=false;
     showSource();
@@ -235,7 +236,9 @@ window.GarageVaultPlayer = (() => {
   }
   // Presses gather into one seek, and a held key covers ground faster the longer it is held.
   function nudge(direction) {
-    if(!current || current.live || !ready || !duration())return;
+    if(!current || current.live || !ready)return;
+    if(video.canSeek===false){flash('当前片源不支持快进或快退');return;}
+    if(!duration())return;
     const now=Date.now();
     if(now-lastNudge>900)burst=0;
     lastNudge=now;burst++;
@@ -249,7 +252,7 @@ window.GarageVaultPlayer = (() => {
     clearTimeout(seekTimer);seekTimer=setTimeout(commitSeek,450);
   }
   function seek(delta) {
-    if(!current || !ready || current.live || !Number.isFinite(video.duration))return;
+    if(!current || !ready || current.live || !Number.isFinite(video.duration) || video.canSeek===false)return;
     pendingSeek=null;resumeAt=0;
     video.currentTime=Math.min(Math.max(0,video.currentTime+delta),video.duration);lastPosition=video.currentTime;
     paint(true);show();
@@ -257,7 +260,7 @@ window.GarageVaultPlayer = (() => {
   function restart() {
     if(!current || current.live)return;
     hideUpNext();pendingSeek=null;
-    if(!ready || failed) {attempted.clear();plainTried.clear();loadLine(0);return;}
+    if(!ready || failed || video.canSeek===false) {attempted.clear();plainTried.clear();loadLine(0);return;}
     resumeAt=0;video.currentTime=0;lastPosition=0;
     if(video.paused)play();
     paint(true);show();
@@ -486,6 +489,7 @@ window.GarageVaultPlayer = (() => {
   });
   video.addEventListener('canplay',restore);
   video.addEventListener('resize',showSource);
+  video.addEventListener('trackschange',refreshTracks);
   video.addEventListener('progress',()=>paint(false));
   video.addEventListener('seeked',()=>{
     if(ready && resumeAt && Math.abs(video.currentTime-resumeAt)<1)resumeAt=0;

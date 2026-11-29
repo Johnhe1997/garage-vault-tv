@@ -24,6 +24,7 @@
     try {
         const result = await GarageVaultPlatform.catalog('streamQuality', {source: 'danbo_resource_19', id});
         window.testRenditionHeight = result.items[0].height;
+        window.testRenditionUrl = result.items[0].url;
     } finally {
         window.fetch = realFetch;
     }

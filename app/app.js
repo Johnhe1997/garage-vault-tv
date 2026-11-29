@@ -1098,7 +1098,9 @@
     actions.append(view.playAction,favoriteButton(view.source,m),view.synopsisToggle);
     view.status=el('p','source-status');view.status.setAttribute('role','status');
     copy.append(view.eyebrow,el('h1','',m.title),view.meta,view.synopsis,view.credits,actions,view.status);
-    hero.append(copy,art);page.append(view.back,hero);
+    hero.append(copy,art);
+    if(window.GarageVaultPlatform?.mountDetailBanner)cleanups.push(window.GarageVaultPlatform.mountDetailBanner(page,view.back,hero));
+    else page.append(view.back,hero);
     view.playback=el('section','section playback-section');view.playback.dataset.reveal='';view.playback.hidden=true;
     view.providers=el('section','section');view.providers.dataset.reveal='';view.providers.hidden=true;
     view.list=el('div','strip h-scroll');view.list.setAttribute('data-enter','');view.nodes=new Map();

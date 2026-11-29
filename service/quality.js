@@ -76,7 +76,7 @@ function master(body,base,profile) {
         const q=specification({width:size?.[1],height:size?.[2],fps:a['FRAME-RATE'],channels:channels[0],atmos:channels.includes('JOC'),
             bitrate:Number(a['AVERAGE-BANDWIDTH']) || a.BANDWIDTH,codecs:a.CODECS,range:a['VIDEO-RANGE']},profile);
         if(q.unsupported)continue;
-        const adaptive=dependent || !!(a.AUDIO || a.VIDEO || a.SUBTITLES || a['CLOSED-CAPTIONS'] && a['CLOSED-CAPTIONS']!=='NONE' || line.includes('{$'));
+        const adaptive=profile==='tcl-65a400-pro' || dependent || !!(a.AUDIO || a.VIDEO || a.SUBTITLES || a['CLOSED-CAPTIONS'] && a['CLOSED-CAPTIONS']!=='NONE' || line.includes('{$'));
         if(!best || q.rank>best.spec.rank)best={spec:q,url:adaptive?'':uri,adaptive};
     }
     if(best)return best;

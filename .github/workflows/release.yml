@@ -49,8 +49,8 @@ jobs:
         working-directory: android
         run: |
           npm ci
-          ./gradlew --no-daemon assembleRelease assembleDebugAndroidTest
-          ./gradlew --no-daemon -PtvProfile=tcl-65a400-pro assembleRelease assembleDebugAndroidTest
+          ./gradlew --no-daemon assembleRelease assembleAndroidTest
+          ./gradlew --no-daemon -PtvProfile=tcl-65a400-pro assembleRelease assembleAndroidTest
       - name: Check source changes since the published version
         id: source
         if: github.ref_type != 'tag' && inputs.release_tag == ''
@@ -70,8 +70,8 @@ jobs:
         if: steps.source.outputs.unreleased != 'true'
         run: |
           version=$(node -p "require('./app/appinfo.json').version")
-          python3 android/verify-apk.py android/build/outputs/apk/release/GarageVaultTV-release-unsigned.apk "dist/garage-vault-tv_${version}_z7x.apk"
-          python3 android/verify-apk.py android/build/tcl-65a400-pro/outputs/apk/release/GarageVaultTV-release-unsigned.apk "dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
+          python3 android/verify-apk.py android/build/outputs/apk/z7x/release/GarageVaultTV-z7x-release-unsigned.apk "dist/garage-vault-tv_${version}_z7x.apk"
+          python3 android/verify-apk.py android/build/tcl-65a400-pro/outputs/apk/tcl/release/GarageVaultTV-tcl-release-unsigned.apk "dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
           node tools/release.js check
       - name: Check the requested release on main
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
