@@ -59,7 +59,7 @@ const data=[['usr/',null],['usr/palm/',null],['usr/palm/applications/',null],['u
     ...files(path.join(root,'service')).map(([name,body])=>[places.service+name,body])];
 const size=data.reduce((total,[,body])=>total+(body ? body.length : 0),0);
 const control=Buffer.from(['Package: '+app.id,'Version: '+app.version,'Section: misc','Priority: optional','Architecture: all',
-    'Installed-Size: '+size,'Maintainer: N/A <nobody@example.com>','Description: Garage Vault TV for LG webOS',
+    'Installed-Size: '+size,'Maintainer: N/A <nobody@example.com>','Description: Garage Vault for LG webOS',
     'webOS-Package-Format-Version: 2','webOS-Packager-Version: x.y.x',''].join('\n'));
 
 function member(name,body) {

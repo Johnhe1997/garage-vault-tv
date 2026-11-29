@@ -5,7 +5,7 @@
   --gutter:4.8rem; --gap:1.4rem; --card:13rem;
   --ink:#fff; --ink-2:rgba(255,255,255,.76); --ink-3:rgba(255,255,255,.52); --line:rgba(255,255,255,.16);
   --fill:rgba(255,255,255,.1); --fill-2:rgba(255,255,255,.2); --panel:#161618;
-  --accent:#f5c451; --ease:cubic-bezier(.2,.8,.2,1);
+  --accent:#ffb100; --ease:cubic-bezier(.2,.8,.2,1);
   font-family:"LG Smart UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
 }
 * { box-sizing:border-box; }

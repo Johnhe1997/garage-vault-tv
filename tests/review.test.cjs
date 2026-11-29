@@ -46,17 +46,37 @@ test('the launcher, page title and header agree in Chinese and English', () => {
         assert.equal(document.title, name);
         assert.equal(brand.lang, lang);
     }
-    check('车房宝库 TV 版','zh-Hans');
+    check('车房宝库','zh-Hans');
     window.webOSSystem.locale = 'en_US';
     events.get('languagechange')();
-    check('Garage Vault TV','en');
+    check('Garage Vault','en');
     delete window.webOSSystem;
     navigator.language = 'zh-CN';
     events.get('languagechange')();
-    check('车房宝库 TV 版','zh-Hans');
+    check('车房宝库','zh-Hans');
     navigator.language = 'en-GB';
     events.get('languagechange')();
-    check('Garage Vault TV','en');
+    check('Garage Vault','en');
+});
+
+test('the launcher, splash screen, header and browser tab use the R-star artwork', () => {
+    const manifest = require('../app/appinfo.json');
+    const html = fs.readFileSync(path.join(root,'app/index.html'),'utf8');
+    const header = html.match(/<div class="brand"><img src="([^"]+)"/)[1];
+    const favicon = html.match(/<link rel="icon"[^>]* href="([^"]+)"/)[1];
+    assert.equal(header, 'rockstar.png');
+    assert.equal(favicon, header);
+    assert.equal(manifest.iconColor, '#ffb100');
+    for (const [asset, expected, width, height] of [
+        [manifest.icon, 'rockstar-80.png', 80, 80],
+        [manifest.largeIcon, 'rockstar-130.png', 130, 130],
+        [manifest.splashBackground, 'rockstar-splash.png', 1920, 1080]
+    ]) {
+        assert.equal(asset, expected);
+        const png = fs.readFileSync(path.join(root, 'app', asset));
+        assert.equal(png.toString('ascii', 12, 16), 'IHDR');
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height]);
+    }
 });
 
 test('a later page requested during an in-flight fetch is fulfilled without discarding overflow',async()=>{
