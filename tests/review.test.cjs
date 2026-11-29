@@ -185,16 +185,16 @@ test('poster loading can replace a wide still with a portrait and releases offsc
 
 test('JSON catalog validation handles vacant results and one malformed row independently',async()=>{
     const c1=catalog(()=>null);
-    await assert.rejects(c1.sourcePage({source:'git_ikun'}),/有效/);
+    await assert.rejects(c1.sourcePage({source:'danbo_resource_19'}),/有效/);
     const c2=catalog(()=>({code:1,list:[null,{vod_id:1,vod_name:'Movie'}],pagecount:1,total:1}));
-    assert.equal((await c2.sourcePage({source:'git_ikun'})).items.length,1);
-    const c3=catalog(()=>({code:1,total:'0',pagecount:0}));assert.equal((await c3.sourcePage({source:'git_ikun'})).next,null);
+    assert.equal((await c2.sourcePage({source:'danbo_resource_19'})).items.length,1);
+    const c3=catalog(()=>({code:1,total:'0',pagecount:0}));assert.equal((await c3.sourcePage({source:'danbo_resource_19'})).next,null);
 });
 
 test('an upstream without page counts ends when the same result page repeats',async()=>{
     const c=catalog(()=>({code:1,pagecount:null,list:[{vod_id:1,vod_name:'Movie A'}]}));
-    const one=await c.sourcePage({source:'git_ikun'});assert(one.next);assert.equal(one.total,null);
-    const two=await c.sourcePage({source:'git_ikun',cursor:one.next});assert.equal(two.next,null);assert.equal(two.items.length,0);
+    const one=await c.sourcePage({source:'danbo_resource_19'});assert(one.next);assert.equal(one.total,null);
+    const two=await c.sourcePage({source:'danbo_resource_19',cursor:one.next});assert.equal(two.next,null);assert.equal(two.items.length,0);
 });
 
 test('category cursors visit every remaining lane after a short lane ends',async()=>{
@@ -202,14 +202,14 @@ test('category cursors visit every remaining lane after a short lane ends',async
         if(p.get('ac')==='list')return {code:1,list:[],'class':[{type_id:4,type_name:'喜剧片'},{type_id:7,type_name:'动作片'}]};
         const t=p.get('t'),n=Number(p.get('pg'));return {code:1,page:n,pagecount:t==='4'?1:3,list:[{vod_id:Number(t)*10+n,vod_name:t+'-'+n,type_name:'电影'}]};
     });
-    let cursor=null;const rows=[];do{const r=await c.sourcePage({source:'git_ikun',filters:{kind:'电影'},cursor});rows.push(r.items[0].title);cursor=r.next;}while(cursor);
+    let cursor=null;const rows=[];do{const r=await c.sourcePage({source:'danbo_resource_19',filters:{kind:'电影'},cursor});rows.push(r.items[0].title);cursor=r.next;}while(cursor);
     assert.deepEqual(rows,['4-1','7-1','7-2','7-3']);
 });
 
 test('edition matching rejects a commentary even when its publisher copied the feature film ID',async()=>{
     const c=catalog(()=>({code:1,pagecount:1,list:['片名','片名[电影解说]'].map((t,i)=>({vod_id:i+4,vod_douban_id:8888,
         vod_name:t,vod_year:'1924',type_name:'喜剧片',vod_play_url:'正片$https://example.org/movie.mp4'}))}));
-    const r=await c.editions({source:'git_ikun',title:'片名',year:'1924',subject:'8888',family:'电影'});
+    const r=await c.editions({source:'danbo_resource_19',title:'片名',year:'1924',subject:'8888',family:'电影'});
     assert.deepEqual(Array.from(r.items,m=>m.title),['片名']);assert(r.items[0].playable);
 });
 
@@ -274,13 +274,13 @@ test('a missing subject detail does not discard verified shows on the same filte
 test('a long series keeps episodes past the former 1300-item cutoff',async()=>{
     const episodes=Array.from({length:1321},(_,i)=>'第'+(i+1)+'集$https://example.org/'+(i+1)+'.mp4');
     const c=catalog(()=>({code:1,list:[{vod_id:5,vod_name:'长剧',vod_play_from:'line',vod_play_url:episodes.join('#')}]}));
-    const d=await c.detail({source:'git_ikun',id:'5'});assert.equal(d.tracks[0].episodes.length,1321);
+    const d=await c.detail({source:'danbo_resource_19',id:'5'});assert.equal(d.tracks[0].episodes.length,1321);
     assert.equal(d.tracks[0].episodes[1320].label,'第1321集');
 });
 
 test('an ongoing series with an open-ended release year matches an edition without a subject ID',async()=>{
     const c=catalog(()=>({code:1,list:[{vod_id:71,vod_name:'Series',type_name:'日本动漫',vod_year:'1996',vod_play_url:'E1$https://example.org/1.mp4'}]}));
-    const r=await c.editions({source:'git_ikun',title:'Series',year:'1996–',family:'动漫'});
+    const r=await c.editions({source:'danbo_resource_19',title:'Series',year:'1996–',family:'动漫'});
     assert.equal(r.items.length,1);assert.equal(r.items[0].id,'71');
     const lib=library().library([{id:'x'},{id:'y'}],'',{},async(_,p)=>({items:[{...movie(17),year:p.source==='x'?'1996–':'1996'}],next:null,total:1}));
     await lib.fill(1);assert.equal(lib.state(1).items.length,1);
@@ -667,4 +667,40 @@ test('Vidda R55 keeps the adaptive master for its 4K panel even on a 1080p deskt
     assert.equal(stream.url, '');
     assert.equal(specification({width:4096, height:2160}, profile).unsupported, true);
     assert.equal(specification({width:3840, height:1608}, profile).unsupported, false);
+});
+
+test('a retired provider cannot be browsed, matched, probed or reopened from its old ID',async()=>{
+    const c=catalog(()=>assert.fail('retired source made a network request')),p={source:'git_ikun',id:'42',title:'影片'};
+    const ids=Array.from(c.sources().sites,s=>s.id);
+    assert(!ids.includes(p.source));assert(ids.includes('xigua'));assert(ids.includes('archive_chinese_films'));assert(ids.includes('loc_screening_room'));
+    for(const method of ['browse','sourcePage','editions','detail','streamQuality','poster'])
+        await assert.rejects(c[method](p),/找不到这个片源/);
+});
+
+test('the Chinese selection searches partial Chinese titles and limits details to its selected films',async()=>{
+    const site=require('../service/sources.json').sites.find(s=>s.id==='archive_chinese_films');
+    const net=require('../service/catalog-net');let query;
+    const a=service('archive.js',{'./catalog-net':{...net,cached:(k,t,load)=>load(),readDocument:async url=>{
+        query=new URL(url).searchParams.get('q');
+        return {body:JSON.stringify({response:{numFound:1,docs:[{identifier:'street_angel',title:'Street Angel (馬路天使)',year:1937}]}})};
+    }}});
+    const page=await a.page(site,{query:'马路',filters:{area:'中国大陆',kind:'电影'}});
+    assert.match(query,/OR identifier:\("street_angel"\)/);
+    assert.equal(page.items[0].title,'马路天使');assert.equal(page.items[0].area,'中国大陆');
+    assert.equal((await a.editions(site,{title:'马路天使',year:'1937',family:'电影'})).confirmed,true);
+    assert.equal((await a.editions(site,{title:'马路天使',year:'2025'})).items.length,0);
+    await assert.rejects(a.detail(site,{id:'another-film'}),/编号无效/);
+});
+
+test('screening room films can be found by either title, filtered and opened on a native MP4 line',async()=>{
+    const c=require('../service/catalog'),source='loc_screening_room';
+    for(const query of ['火车大','train robbery']){
+        const page=await c.sourcePage({source,query,filters:{area:'美国',kind:'电影',year:'更早'}});
+        assert.deepEqual(page.items.map(r=>r.title),['火车大劫案']);
+    }
+    assert.equal((await c.editions({source,title:'火车大劫案',year:'1978'})).items.length,0);
+    const d=await c.detail({source,id:'00694220'});
+    assert.match(d.tracks[0].episodes[0].url,/^https:\/\/tile\.loc\.gov\/.+\.mp4$/);
+    assert.equal(d.tracks[0].spec.width,1920);
+    await assert.rejects(c.detail({source,id:'unknown'}),/没有收录/);
 });

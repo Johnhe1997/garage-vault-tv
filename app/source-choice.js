@@ -38,12 +38,13 @@ window.GarageVaultSourceChoice=function(api,isCurrent,discoveryDone,changed) {
     for(const key of choices.keys())if(round.rows.has(key))lines.push(...round.rows.get(key));
     return lines.sort((a,b)=>a.rank===b.rank?Number(b.key===preferred)-Number(a.key===preferred):a.rank>b.rank?-1:1);
   }
-  function wait(ms) {
-    if(!isCurrent() || complete())return Promise.resolve();
+  function wait(ms,key) {
     const job=round;
+    const ready=()=>!isCurrent() || job!==round || (key && job?.rows.has(key)) || complete();
+    if(ready())return Promise.resolve();
     return new Promise(resolve=>{
       const finish=()=>{clearTimeout(timer);waits.delete(check);resolve();};
-      const check=()=>{if(!isCurrent() || job!==round || complete())finish();};
+      const check=()=>{if(ready())finish();};
       const timer=setTimeout(finish,ms);waits.add(check);check();
     });
   }

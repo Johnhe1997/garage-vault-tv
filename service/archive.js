@@ -21,9 +21,11 @@ function plain(value) {return cleanText(Array.isArray(value)?value.join(' / '):v
 function normal(value) {return plain(value).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');}
 function quote(value) {return '"'+value.replace(/[^\p{L}\p{N} .,'’-]/gu,' ').trim()+'"';}
 function valid(id) {return /^[\w][\w.-]{0,99}$/.test(id);}
+function quoteId(id) {return '"'+id+'"';}
 function sourceQuery(site) {
     return 'collection:'+site.collection+' AND mediatype:movies AND format:"MPEG4" AND NOT access-restricted-item:true'+
-        (site.collection==='feature_films' ? ' AND year:[1890 TO 1929]' : '');
+        (site.years ? ' AND year:['+site.years.join(' TO ')+']' : '')+
+        (site.films ? ' AND identifier:('+Object.keys(site.films).map(quoteId).join(' OR ')+')' : '');
 }
 function original(title) {
     const key=normal(title);
@@ -31,12 +33,12 @@ function original(title) {
 }
 function card(site,row) {
     const id=plain(row.identifier), raw=plain(row.title), year=plain(row.year || row.date).slice(0,4);
-    if (!valid(id) || !raw) return null;
+    if (!valid(id) || !raw || site.films && !Object.prototype.hasOwnProperty.call(site.films,id)) return null;
     const withoutQuotes=raw.trim().replace(/^["'“‘《]+/,''),titleKey=normal(withoutQuotes), alias=classics.find(([,en,y])=>(year===String(y) || en==='The General' && year==='1927') &&
         (titleKey===normal(en) || titleKey.startsWith(normal(en)) && /[\s.(:（"'”-]/.test(withoutQuotes.slice(en.length,en.length+1))));
     const family=site.collection==='prelinger' ? '纪录片' : '电影';
-    return {id,title:alias?alias[0]:raw,originalTitle:raw,year,kind:family,family,genre:plain(row.subject),
-        area:plain(row.coverage),remark:'',subject:'',picture:'https://archive.org/services/img/'+encodeURIComponent(id),playable:true};
+    return {id,title:site.films ? site.films[id] : alias?alias[0]:raw,originalTitle:raw,year,kind:family,family,genre:plain(row.subject),
+        area:site.films ? '中国大陆' : plain(row.coverage),remark:'',subject:'',picture:'https://archive.org/services/img/'+encodeURIComponent(id),playable:true};
 }
 async function rows(site,query,page) {
     const key=JSON.stringify(['archive-search',site.id,query,page]);
@@ -50,17 +52,19 @@ async function rows(site,query,page) {
         return {items:result.docs.map(d=>card(site,d)).filter(Boolean),total:Number(result.numFound)||0};
     });
 }
-function withTitle(query,title) {
+function withTitle(site,query,title) {
     const found=original(title),word=found?found[1]:title;
-    return query+' AND title:'+quote(word);
+    const ids=Object.entries(site.films || {}).filter(([,name])=>name.includes(title)).map(([id])=>quoteId(id));
+    return query+' AND (title:'+quote(word)+(ids.length ? ' OR identifier:('+ids.join(' OR ')+')' : '')+')';
 }
 async function page(site,p) {
     const f=p.filters || {},n=positive(p.cursor && p.cursor.page,1),matches=site.collection==='prelinger' ? '纪录片' : '电影';
     if(f.kind && f.kind!==matches) return {items:[],next:null,total:null};
     let query=sourceQuery(site);
-    if(p.query) query=withTitle(query,cleanText(p.query,80));
+    if(p.query) query=withTitle(site,query,cleanText(p.query,80));
     if(f.genre && genres[f.genre]) query+=' AND subject:'+quote(genres[f.genre]);
-    if(f.area && areas[f.area]) query+=' AND coverage:'+quote(areas[f.area]);
+    if(site.films && f.area && f.area!=='中国大陆') return {items:[],next:null,total:null};
+    if(!site.films && f.area && areas[f.area]) query+=' AND coverage:'+quote(areas[f.area]);
     if(f.year) {
         if(f.year==='更早') query+=' AND year:[* TO 1979]';
         else if(/^\d{4}年代$/.test(f.year)) query+=' AND year:['+f.year.slice(0,4)+' TO '+(Number(f.year.slice(0,4))+9)+']';
@@ -71,7 +75,7 @@ async function page(site,p) {
 }
 async function detail(site,p) {
     const id=String(p.id || '');
-    if(!valid(id)) throw Error('档案编号无效。');
+    if(!valid(id) || site.films && !Object.prototype.hasOwnProperty.call(site.films,id)) throw Error('档案编号无效。');
     return cached('archive-detail:'+site.id+':'+id,300000,async()=>{
         const doc=JSON.parse((await readDocument('https://archive.org/metadata/'+encodeURIComponent(id),true)).body);
         const m=doc.metadata || {}, collections=[].concat(m.collection || []);
@@ -92,9 +96,9 @@ async function detail(site,p) {
 }
 async function editions(site,p) {
     const title=cleanText(p.title,150),year=String(p.year || '').slice(0,4),alias=original(title);
-    if(!title || !/^\d{4}$/.test(year) || (site.collection==='feature_films' && Number(year)>1929) ||
+    if(!title || !/^\d{4}$/.test(year) || (site.years && (Number(year)<site.years[0] || Number(year)>site.years[1])) ||
         (p.family && p.family!==(site.collection==='prelinger'?'纪录片':'电影'))) return {items:[],confirmed:false};
-    const result=await rows(site,withTitle(sourceQuery(site),title)+' AND year:'+year,1);
+    const result=await rows(site,withTitle(site,sourceQuery(site),title)+' AND year:'+year,1);
     const items=result.items.filter(m=>normal(m.title)===normal(title) || normal(m.originalTitle)===normal(title) ||
         alias && normal(m.title)===normal(alias[0])).map(m=>({...m,match:true}));
     return {items,confirmed:items.length===1};

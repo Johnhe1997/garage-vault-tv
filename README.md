@@ -20,13 +20,13 @@ Garage Vault TV is a Simplified Chinese app for browsing films, series and live 
 <details>
 <summary>安装包校验值 / SHA-256 checksums</summary>
 
-v0.13.0 Android TV APK · SHA-256 `51ee40d962eed3fa9a26ffc0a99bb244cec86296c78d0160f6045a5c66cd7c35`
+v0.14.0 Android TV APK · SHA-256 `393107bf4f025cb9f1ade70ae8db580212a69e891493e46d3ee6a3d0fcffdf59`
 
-v0.13.0 Z7X APK · SHA-256 `d137a68b67ea6d171a800f70beb04600f2c92ef0a93c6ca199a1b55ee095b97e`
+v0.14.0 Z7X APK · SHA-256 `66f9edc7ddcdccd82546ae22e0da118ac977ffa5ca8a208f99d517e0e84d72fa`
 
-v0.13.0 IPK · SHA-256 `a5f19ffe796b00d835680aff7bc4d631b6be06849ffc4c6a75ec3d0092b1a4d9`
+v0.14.0 IPK · SHA-256 `881a90111c8f3a19b50f4a3c7c02696fb2f7b7e40e233ad51f19b7a5a106e991`
 
-v0.13.0 Samsung Q60R WGT (unsigned) · SHA-256 `dc1c988884a851ae262dd8282a7dc7e4ad481af453fa70e6f108672174ce4f78`
+v0.14.0 Samsung Q60R WGT (unsigned) · SHA-256 `6f8cecbbcdbbde3855ecbb702bcdab50dc26be1c7bd34f3edf03bcd447b1ec4a`
 
 </details>
 
@@ -34,7 +34,8 @@ v0.13.0 Samsung Q60R WGT (unsigned) · SHA-256 `dc1c988884a851ae262dd8282a7dc7e4
 
 ### 找片与播放
 
-- 在「片库」按类别、题材、地区和年份筛选，也可以直接搜索片名。应用配置了 15 个点播目录和两份直播频道表，包括 Blender 开放电影和 Internet Archive 馆藏。实时目录和播放需要联网，部分渠道仅支持按分类浏览。[片源清单][sources]
+- 在「片库」按类别、题材、地区和年份筛选，也可以直接搜索片名。片库接入 17 个点播目录和两份直播频道表。西瓜提供电影、剧集和动漫点播，部分影片带片头广告。「华语经典电影」收录《马路天使》《神女》等 12 部影片，「美国国会图书馆放映厅选片」收录《火车大劫案》等 8 部影片。两个目录都可按中文片名搜索。实时目录和播放需要联网，部分渠道仅支持按分类浏览。[片源清单][sources]
+- 覆盖升级后，iKun 从片库和自动选线中下架。原有收藏和历史仍可打开，其他源有同一作品和对应集数时可以续播。
 - 在首页打开「继续观看」即可续播。同一集有多条线路时，应用优先选择设备可解码的高清线路，也可以在「片源」里手动换线并保留进度。通用 APK 自动识别海信 Vidda R55 和 TCL 65A400 Pro，为这两款 4K 电视按最高 2160p 选片。其他机型按当前输出分辨率选片。Media3 使用完整 HLS 主清单，按解码能力和带宽选档。极米版优先匹配 1080p。
 - 三星 Q60R 的「自适应优先」会先尝试有多档码率的兼容 HLS，让 AVPlay 从低码率起播。只有固定线路可用时，默认优先选 1080p 及以下。遇到持续停顿，有更低码率的同版片源时会保留进度换线。详情页仍可手选 4K，直播时可用遥控器的频道加减键换台。如果频道迟迟没有起播，应用会尝试同一频道的备用地址。[Q60R 真机记录](releases/v0.10.2.md)
 - 播放时按确定键暂停或继续，按左右键快退或快进 10 秒，长按可加到 30 或 60 秒。按返回键先收起控制栏，再退出播放。长剧每 48 集分一组，可选音轨和字幕取决于片源。下一集开始前有 8 秒可取消的倒计时。
@@ -48,7 +49,7 @@ TCL 65A400 Pro 的遥控器可用方向环、确定和返回操作。播放时�
 **LG webOS**　将电脑和电视接入同一网络。在电视的 Developer Mode 应用启用开发者模式，重启后打开 **Key Server**，再用 LG webOS CLI 配对。下载 IPK，在下载目录运行下列命令，把 `myTV` 换成配对时设置的电视名。安装后从 LG 主页打开「车房宝库」。开发者会话到期前可在电视上选择 **EXTEND** 续期。[LG 配对与续期指南][devmode]
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.13.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.14.0_all.ipk
 ```
 
 **三星 Q60R**　将电脑和电视接入同一局域网。在电视 **Apps** 页输入 **12345**，开启 **Developer Mode**，填写电脑的局域网 IPv4 地址并重启。用 Tizen 开发工具连接电视，通过 Samsung Certificate Extension 创建 TV 作者证书和 Public 分发证书，并将电视的 DUID 加入分发证书。在 Device Manager 选择 **Permit to install applications**。[连接电视][samsung-device] · [创建证书][samsung-cert]
@@ -56,7 +57,7 @@ ares-install -d myTV ./garage-vault-tv_0.13.0_all.ipk
 下载表中未签名的 WGT。在下载目录执行以下命令，将 `MySamsungTV` 换成证书配置名，将 `TV_NAME` 换成 `sdb devices` 列出的电视名。[三星 CLI 指南][samsung-cli]
 
 ```sh
-unzip garage-vault-tv_0.13.0_samsung-q60r_unsigned.wgt -d q60r-widget
+unzip garage-vault-tv_0.14.0_samsung-q60r_unsigned.wgt -d q60r-widget
 mkdir -p q60r-signed
 tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
 tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
@@ -67,10 +68,10 @@ tizen run -p GarageVlt1.GarageVault -t TV_NAME
 
 ```sh
 # Android TV / Google TV · Hisense 55V1KD-R · TCL 65A400 Pro
-adb install -r ./garage-vault-tv_0.13.0_android-tv.apk
+adb install -r ./garage-vault-tv_0.14.0_android-tv.apk
 
 # 极米 Z7X
-adb install -r ./garage-vault-tv_0.13.0_z7x.apk
+adb install -r ./garage-vault-tv_0.14.0_z7x.apk
 ```
 
 v0.12.0 海信、TCL 和通用三款正式 APK 分别直接升级后都保留了收藏。两条专版升级路径均在 Android TV 系统桌面显示一个应用磁贴，按确定可启动。机型识别使用模拟器提供的测试身份，厂商桌面和实体电视的影音输出仍待实机验证。[通用版测试记录](releases/v0.13.0.md)
@@ -87,7 +88,8 @@ v0.12.0 海信、TCL 和通用三款正式 APK 分别直接升级后都保留了
 
 ### Browse and play
 
-- Browse 15 on-demand catalogs, including Blender Open Movies and Internet Archive collections. Filter by category, genre, region and year, or search by title. Some catalogs only support category browsing. The Live tab has two channel lists. Online catalogs and streams need an internet connection. [Source configuration][sources]
+- Browse 17 on-demand catalogs. Xigua carries films, series and animation. Some titles include a pre-roll ad. Chinese Film Classics includes 12 films such as *Street Angel* and *The Goddess*. The National Screening Room selection includes eight Library of Congress films such as *The Great Train Robbery*. Both selections support Chinese title search. Filter by category, genre, region and year, or search by title. Some catalogs only support category browsing. The Live tab has two channel lists. Online catalogs and streams need an internet connection. [Source configuration][sources]
+- The update removes iKun from the catalog and automatic source selection. Existing favorites and history stay accessible. Resume on another source when the same work and episode are available.
 - Select **继续观看** (Continue Watching) on Home to resume. For each episode the app prefers the highest known resolution the device can decode. Choose **片源** (Source) to switch manually and keep your position. The universal APK recognizes the Hisense Vidda R55 and TCL 65A400 Pro and ranks streams up to 2160p on their 4K panels. Other models use the current display or HDMI resolution. Media3 receives the full HLS master and adapts to decoder capabilities and bandwidth. The Z7X build targets 1080p. The native player selects the bitrate on adaptive streams with separate audio.
 - On the Samsung Q60R, **自适应优先** (Prefer adaptive playback) gives AVPlay a compatible multirate HLS playlist and starts at a low bitrate. For fixed streams the TV prefers renditions up to 1080p. If playback stalls and a lower-bitrate copy of the same edition is available, the app switches while preserving your position. You can select 4K on the title page and use the channel rocker to change live channels. When a channel stalls at startup, the player tries another address for that channel. [Q60R hardware results](releases/v0.10.2.md)
 - Press OK to pause or play. Left and right seek in 10-second steps, increasing to 30 or 60 seconds when held. Back closes the controls, then exits playback. The episode picker groups long series in sets of 48. Audio and subtitle choices depend on the stream. You can cancel the eight-second countdown before the next episode.
@@ -101,7 +103,7 @@ On the TCL 65A400 Pro, use the directional pad, OK and Back. During playback, re
 **LG webOS.** Connect the computer and TV to the same network. Enable Developer Mode on the TV, restart, turn on **Key Server** and pair the TV with the LG webOS CLI. Download the IPK and run the command below from the download directory, replacing `myTV` with your paired TV name. Open **Garage Vault** on LG Home. Use **EXTEND** in the TV’s Developer Mode app before the session expires. [LG pairing and session guide][devmode]
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.13.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.14.0_all.ipk
 ```
 
 **Samsung Q60R.** Connect the computer and TV to the same LAN. In **Apps** on the TV, enter **12345**, enable **Developer Mode**, enter the computer’s LAN IPv4 address and restart. Connect with the Tizen development tools. Use Samsung Certificate Extension to create a TV author certificate and a Public distributor certificate for the TV’s DUID. In Device Manager, select **Permit to install applications**. [Connect a TV][samsung-device] · [Create certificates][samsung-cert]
@@ -109,7 +111,7 @@ ares-install -d myTV ./garage-vault-tv_0.13.0_all.ipk
 Download the unsigned WGT from the table above. In the download directory, replace `MySamsungTV` with your certificate profile and `TV_NAME` with the target listed by `sdb devices`. [Samsung CLI guide][samsung-cli]
 
 ```sh
-unzip garage-vault-tv_0.13.0_samsung-q60r_unsigned.wgt -d q60r-widget
+unzip garage-vault-tv_0.14.0_samsung-q60r_unsigned.wgt -d q60r-widget
 mkdir -p q60r-signed
 tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
 tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
@@ -120,10 +122,10 @@ tizen run -p GarageVlt1.GarageVault -t TV_NAME
 
 ```sh
 # Android TV / Google TV · Hisense 55V1KD-R · TCL 65A400 Pro
-adb install -r ./garage-vault-tv_0.13.0_android-tv.apk
+adb install -r ./garage-vault-tv_0.14.0_android-tv.apk
 
 # XGIMI Z7X
-adb install -r ./garage-vault-tv_0.13.0_z7x.apk
+adb install -r ./garage-vault-tv_0.14.0_z7x.apk
 ```
 
 Upgrades from the signed v0.12.0 Hisense, TCL and universal APKs retained a favorite on each emulator. The Android TV launcher showed one tile after each model-specific upgrade and OK opened the app. Device detection used simulated identities. Vendor launchers and physical TV output still need hardware verification. [Universal APK test notes](releases/v0.13.0.md)
@@ -144,7 +146,7 @@ Fixes, device ports, hardware test reports and documentation improvements are we
 | Android 版的目录请求与旧版 WebView 兼容。 | The Android builds use OkHttp for catalog requests and core-js for older WebViews. | [OkHttp](https://square.github.io/okhttp/) · [core-js](https://github.com/zloirock/core-js) |
 | Android 版为功能设计提供参考。本项目为 webOS 实现电视界面、目录服务及播放控制。 | The Android project informed the feature design. This repository implements the webOS interface, catalog service and playback controls. | [Android 源码 / Upstream at `41b6481`][upstream] |
 | 豆瓣筛选项来自发布者配置中的 `csp_Douban`。片单使用豆瓣条目与带日期的榜单归档，包内附有备用快照。 | Filter names and values come from the publisher’s `csp_Douban` configuration. Douban supplies title metadata. The rankings archive supplies dated lists, also bundled as a fallback. | [发布者配置 / Publisher configuration][publisher] · [豆瓣电影 / Douban Film][douban-film] · [豆瓣剧集 / Douban TV][douban-tv] · [artmono/cinephile-douban][charts] |
-| 点播与直播的接口在仓库配置中列明。iKun 的目录地址取自 LunaTV-config。 | The checked-in configuration lists on-demand providers and live channel lists. The iKun catalog endpoint comes from LunaTV-config. | [service/sources.json][sources] · [hafrey1/LunaTV-config at `d5e484a`][luna] |
+| 西瓜通过其公开目录提供点播。华语经典使用 Internet Archive 的影片及缩略图。美国国会图书馆选片使用馆方发布的 MP4 及封面。 | Xigua supplies its public on-demand catalog. The Chinese classics selection uses films and thumbnails from Internet Archive. The National Screening Room supplies MP4 viewing copies and posters for the Library of Congress selection. | [片源配置 / Catalogs][sources] · [西瓜 / Xigua][xigua] · [《马路天使》 / Street Angel][street-angel] · [National Screening Room][loc-screening] |
 | 经典电影、普雷林格纪录影像与 Blender 开放电影。 | Internet Archive supplies early feature films and the Prelinger collection. Blender Studio publishes its open films on its PeerTube channel. | [Feature Films][archive-films] · [Prelinger Archives][prelinger] · [Blender Open Movies][blender] |
 | 缺少横图时，用 Wikidata 核对豆瓣与 IMDb 编号，从 MetaHub 获取剧照。 | Wikidata maps Douban titles to IMDb IDs for MetaHub backdrop lookups. | [Wikidata P4529][wikidata] · [MetaHub《可能的爱》][metahub-love] · [MetaHub《峡湾》][metahub-fjord] |
 | 内置的宣传图取自 FIRST 影展、爱奇艺影片专辑和长信传媒发行公告。 | Bundled promotional artwork comes from FIRST, the films’ iQIYI pages and GHY Culture & Media. | [FIRST《DB》][first] · [爱奇艺《公主之梦》][iq-princess] · [爱奇艺《天女之梦》][iq-dream] · [GHY Culture & Media][ghy] |
@@ -157,12 +159,12 @@ Fixes, device ports, hardware test reports and documentation improvements are we
 
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
-[android-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.13.0/garage-vault-tv_0.13.0_android-tv.apk
-[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.13.0/garage-vault-tv_0.13.0_z7x.apk
+[android-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.14.0/garage-vault-tv_0.14.0_android-tv.apk
+[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.14.0/garage-vault-tv_0.14.0_z7x.apk
 [hisense-r55]: https://mall.hisense.com/items/5919
 [hisense-report]: https://github.com/pengchujin/aerial-tv/issues/670
 [adb]: https://developer.android.com/tools/adb#move
-[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.13.0/garage-vault-tv_0.13.0_all.ipk
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.14.0/garage-vault-tv_0.14.0_all.ipk
 [releases]: https://github.com/Johnhe1997/garage-vault-tv/releases
 [sources]: service/sources.json
 [devmode]: https://webostv.developer.lge.com/develop/getting-started/developer-mode-app
@@ -171,7 +173,9 @@ The project code is licensed under the GNU Affero General Public License v3. Fil
 [douban-film]: https://movie.douban.com/explore
 [douban-tv]: https://movie.douban.com/tv/
 [charts]: https://github.com/artmono/cinephile-douban
-[luna]: https://github.com/hafrey1/LunaTV-config/blob/d5e484a40869d035dfb43b5c852da0240d8694c4/jingjian.json
+[xigua]: https://xgzy8.tv/help/
+[street-angel]: https://archive.org/details/street_angel
+[loc-screening]: https://www.loc.gov/collections/national-screening-room/about-this-collection/
 [archive-films]: https://archive.org/details/feature_films
 [prelinger]: https://archive.org/details/prelinger
 [blender]: https://video.blender.org/c/blender_open_movies/videos
@@ -186,7 +190,7 @@ The project code is licensed under the GNU Affero General Public License v3. Fil
 [sherlock]: https://commons.wikimedia.org/wiki/File:Sherlock_jr_poster.jpg
 [ghy]: https://ghyculturemedia.com/%e3%80%8a%e7%81%b5%e9%ad%82%e6%91%86%e6%b8%a1%e3%80%8b%e6%b5%ae%e7%94%9f%e6%a2%a6%e7%b3%bb%e5%88%97%e7%ac%ac%e4%b8%89%e9%83%a8%e4%bb%8a%e6%97%a5%e4%b8%8a%e7%ba%bf-%e9%95%bf%e4%bf%a1/?lang=cn
 [rockstar]: https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png
-[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.13.0/garage-vault-tv_0.13.0_samsung-q60r_unsigned.wgt
+[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.14.0/garage-vault-tv_0.14.0_samsung-q60r_unsigned.wgt
 [samsung-device]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html
 [samsung-cert]: https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode/creating-certificates.html
 [samsung-cli]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html
