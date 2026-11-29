@@ -23,6 +23,9 @@ window.GarageVaultPlayer = (() => {
   let hideTimer=0,watchTimer=0,seekTimer=0,nextTimer=0,flashTimer=0;
   let pendingSeek=null,seekOrigin=0,burst=0,lastNudge=0,panelAnchor=null,reconnects=0;
   const attempted=new Set(),plainTried=new Set();
+  let reduceBitrateOnStall=false,lowerRateLine=-1;
+  const deferredLiveLines=new Set();
+  let liveMirrorWaitMs=0;
 
   if(UI && toggle.prepend)toggle.prepend(UI.icon('play','when-paused'),UI.icon('pause','when-playing'));
 
@@ -164,8 +167,20 @@ window.GarageVaultPlayer = (() => {
       else failure();
     });
   }
+  function lowerBitrateOption() {
+    const here=current.specs?.[index];
+    if(!reduceBitrateOnStall || !here?.bitrate || here.adaptive)return -1;
+    let best=-1;
+    current.specs.forEach((line,i)=>{
+      // Near-identical encodes cannot relieve a constrained connection.
+      if(current.urls[i] && !attempted.has(i) && line?.bitrate>0 && !line.adaptive && line.bitrate<=here.bitrate*.75 &&
+        (best<0 || line.bitrate<current.specs[best].bitrate))best=i;
+    });
+    return best;
+  }
   function loadLine(offset,plain) {
     generation++;attempted.add(index);ready=false;failed=false;pendingSeek=null;
+    lowerRateLine=lowerBitrateOption();
     stopTimers();burst=0;lastNudge=0;
     resumeAt=current.live?0:Math.max(0,Number(offset)||0);lastPosition=resumeAt;lastSecond=-1;
     progressed=false;lastProgress=resumeAt;stableSeconds=0;
@@ -209,6 +224,17 @@ window.GarageVaultPlayer = (() => {
       later(()=>{index=candidate;loadLine(offset);});
       return;
     }
+    // Give slow live mirrors their full startup window if the alternatives failed.
+    if(deferredLiveLines.size) {
+      const next=deferredLiveLines.values().next().value;
+      deferredLiveLines.delete(next);
+      later(()=>{index=next;loadLine(0);});
+      return;
+    }
+    // The decoder can still be buffering after the last progress timeout.
+    // Keep the retry position and release the connection when the error is shown.
+    lastPosition=offset;ready=false;
+    video.pause();clearMedia();video.load();
     setPhase('error',current.urls.length>1 ? '所有线路均未能播放，可重试或返回更换片源' : '当前线路未能播放，可重试或返回更换片源');
     show();focus(toggle);
   }
@@ -216,14 +242,21 @@ window.GarageVaultPlayer = (() => {
   function watchProgress() {
     stopWatching();
     const ticket=generation;
+    const tryOtherLiveLine=liveMirrorWaitMs>0 && !progressed && attempted.size<current.urls.length;
+    const timeout=tryOtherLiveLine ? liveMirrorWaitMs : lowerRateLine>=0 ? (progressed?6000:12000) : (progressed?22000:25000);
     watchTimer=setTimeout(()=>{
       watchTimer=0;
       if(!current || ticket!==generation || failed || phase==='paused' || video.ended || document.hidden)return;
+      if(tryOtherLiveLine)deferredLiveLines.add(index);
+      if(lowerRateLine>=0) {
+        const offset=position();
+        save(true);index=lowerRateLine;loadLine(offset);return;
+      }
       if(current.urls.length===1 && reconnects<2 && !(tuned && !progressed && !plainTried.has(index))) {
         reconnects++;loadLine(position(),plainTried.has(index));return;
       }
       failure();
-    },progressed ? 22000 : 25000);
+    },timeout);
   }
 
   // ---- Seeking ----
@@ -268,7 +301,14 @@ window.GarageVaultPlayer = (() => {
 
   // ---- Lines, episodes and tracks ----
   function switchLine(next) {
-    if(!current || next===index || !current.urls[next])return;
+    if(!current || !current.urls[next])return;
+    reduceBitrateOnStall=false;
+    liveMirrorWaitMs=0;deferredLiveLines.clear();
+    if(next===index) {
+      lowerRateLine=-1;
+      if(watchTimer)watchProgress();
+      return;
+    }
     const time=position();
     save(true);attempted.clear();plainTried.clear();index=next;loadLine(time);
   }
@@ -395,6 +435,8 @@ window.GarageVaultPlayer = (() => {
     if(current)save(true);
     stopTimers();hideUpNext();closePanel(true);
     current=item;held=null;index=0;lastSave=0;reconnects=0;attempted.clear();plainTried.clear();
+    reduceBitrateOnStall=!!item.reduceBitrateOnStall && !item.live;
+    deferredLiveLines.clear();liveMirrorWaitMs=item.live ? window.GarageVaultPlatform?.liveMirrorWaitMs || 0 : 0;
     layer.hidden=false;
     layer.classList.toggle('live',!!item.live);
     $('player-title').textContent=item.title;
@@ -444,7 +486,10 @@ window.GarageVaultPlayer = (() => {
     if(code===179 || code===250 || code===10252) {togglePlay();return true;}
     if(code===413) {close();return true;}
     if(code===412 || code===417) {nudge(code===412?-1:1);return true;}
-    if((code===33 || code===34) && current.live && current.onStep) {current.onStep(code===33?1:-1);return true;}
+    if(current.live && current.onStep) {
+      if(code===33 || code===427) {current.onStep(1);return true;}
+      if(code===34 || code===428) {current.onStep(-1);return true;}
+    }
     if(!panel.hidden || !upNext.hidden)return false;
     if(controlsHidden()) {
       if(confirm) {focus(current.live?toggle:scrubber);togglePlay();return true;}
@@ -523,7 +568,7 @@ window.GarageVaultPlayer = (() => {
           verdictDue=false;progressed=true;
         }
         stableSeconds+=Math.min(delta,1);
-        if(stableSeconds>=8) {attempted.clear();attempted.add(index);reconnects=0;stableSeconds=0;}
+        if(stableSeconds>=8) {attempted.clear();attempted.add(index);deferredLiveLines.clear();reconnects=0;stableSeconds=0;}
         watchProgress();
         if(phase==='buffering')setPhase('playing','');
       }

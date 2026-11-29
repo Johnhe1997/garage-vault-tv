@@ -25,11 +25,14 @@ test('the packaged Q60R entry starts without Luna or newer browser built-ins', a
     const dom = new JSDOM(str('index.html'), {url: 'https://widget.example.org/', runScripts: 'outside-only', pretendToBeVisual: true});
     const w = dom.window;
     t.after(() => w.close());
+    const registered = [];
+    w.tizen = {tvinputdevice: {registerKey: key => registered.push(key)}};
     w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
     w.CSS = {escape: value => String(value).replace(/["\\]/g, '\\$&')};
     w.XMLHttpRequest = class { open() {} send() { Promise.resolve().then(() => this.onerror()); } };
     w.eval('delete Array.prototype.flatMap; delete Object.fromEntries; delete String.prototype.matchAll; delete Promise.prototype.finally; delete Element.prototype.replaceChildren;');
     w.eval(str('garage.js'));
+    assert.ok(registered.includes('ChannelUp') && registered.includes('ChannelDown'));
     await new Promise(resolve => setTimeout(resolve, 50));
     assert.ok(w.document.querySelector('[data-tab="home"]').hasAttribute('aria-current'));
     assert.equal(w.document.activeElement.dataset.key, 'hero-play');
@@ -53,7 +56,7 @@ test('Q60R selects supported HLS variants when LG and Samsung decoder capabiliti
 });
 
 function player() {
-    const calls = [], prepares = [], listeners = [], seeks = [];
+    const calls = [], prepares = [], listeners = [], seeks = [], picture = {Width:1920, Height:1080};
     class Surface extends EventTarget {
         setAttribute(name, value) { this[name + 'Attribute'] = value; }
         getAttribute(name) { return this[name + 'Attribute']; }
@@ -67,14 +70,14 @@ function player() {
         setStreamingProperty(...args) { calls.push(args); }, prepareAsync(ok, fail) { prepares.push({ok, fail}); },
         play() { calls.push(['play']); }, pause() { calls.push(['pause']); },
         seekTo(ms, ok, fail) { seeks.push({ms, ok, fail}); }, getDuration() { return 90000; },
-        getTotalTrackInfo() { return []; }, getCurrentStreamInfo() { return [{type:'VIDEO', extra_info:'{"Width":1920,"Height":1080}'}]; }
+        getTotalTrackInfo() { return []; }, getCurrentStreamInfo() { return [{type:'VIDEO', extra_info:JSON.stringify(picture)}]; }
     };
     const surface = attachAVPlay({id:'video', ownerDocument:{createElement:() => new Surface()}, parentNode:{replaceChild() {}}}, av);
-    return {surface, calls, prepares, listeners, seeks};
+    return {surface, calls, prepares, listeners, seeks, picture};
 }
 
 test('AVPlay fences stale callbacks, resumes in milliseconds, pauses and releases the decoder', () => {
-    const {surface, calls, prepares, listeners, seeks} = player();
+    const {surface, calls, prepares, listeners, seeks, picture} = player();
     surface.src = 'https://example.org/first.mp4'; surface.load(); surface.play();
     surface.src = 'https://example.org/main.m3u8'; surface.load(); surface.play();
     prepares[0].ok(); listeners[0].onerror('old');
@@ -83,8 +86,11 @@ test('AVPlay fences stale callbacks, resumes in milliseconds, pauses and release
     prepares[1].ok();
     assert.equal(seeks[0].ms, 12000); assert.equal(surface.currentTime, 12);
     seeks[0].ok(); assert.equal(surface.paused, false);
-    assert.deepEqual(calls.find(x => x[0] === 'ADAPTIVE_INFO'), ['ADAPTIVE_INFO', 'FIXED_MAX_RESOLUTION=3840X2160']);
+    assert.deepEqual(calls.find(x => x[0] === 'ADAPTIVE_INFO'), ['ADAPTIVE_INFO', 'STARTBITRATE=LOWEST|FIXED_MAX_RESOLUTION=3840X2160']);
     assert.equal(surface.videoWidth, 1920);
+    picture.Width=640;picture.Height=360;
+    listeners[0].onevent('PLAYER_MSG_RESOLUTION_CHANGED');assert.equal(surface.videoWidth,1920);
+    listeners[1].onevent('PLAYER_MSG_RESOLUTION_CHANGED');assert.equal(surface.videoWidth,640);
     listeners[1].oncurrentplaytime(14300); assert.equal(surface.currentTime, 14.3);
     surface.currentTime = 27; surface.currentTime = 33; seeks[1].ok();
     assert.equal(seeks[2].ms, 33000);

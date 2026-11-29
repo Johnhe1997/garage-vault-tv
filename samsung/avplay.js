@@ -28,18 +28,24 @@ function attachAVPlay(video, av) {
         time = duration = width = height = seekTarget = 0;
         audio = []; captions = []; selectedAudio = selectedText = queued = error = null;
     }
+    function updateSize(current) {
+        const picture = current.find(t => t.type === 'VIDEO');
+        if (!picture) return;
+        let data;
+        try { data = JSON.parse(picture.extra_info); } catch (_) { return; }
+        const w = Number(data.Width || data.width), h = Number(data.Height || data.height);
+        if (w > 0 && h > 0 && (w !== width || h !== height)) {
+            width = w; height = h;
+            emit('resize');
+        }
+    }
     function updateTracks() {
         function info(track) {
             try { return JSON.parse(track.extra_info); } catch (_) { return {}; }
         }
         let tracks, current;
         try { tracks = av.getTotalTrackInfo(); current = av.getCurrentStreamInfo(); } catch (_) { return; }
-        const picture = current.find(t => t.type === 'VIDEO');
-        if (picture) {
-            const data = info(picture);
-            width = Number(data.Width || data.width) || 0;
-            height = Number(data.Height || data.height) || 0;
-        }
+        updateSize(current);
         const voice = current.find(t => t.type === 'AUDIO');
         selectedAudio = voice ? voice.index : null;
         audio = tracks.filter(t => t.type === 'AUDIO').map(t => ({
@@ -103,6 +109,11 @@ function attachAVPlay(video, av) {
             av.setListener({
                 onbufferingstart() { if (active()) emit('waiting'); },
                 onbufferingcomplete() { if (active()) emit('canplay'); },
+                onevent(event) {
+                    if (active() && playing && event === 'PLAYER_MSG_RESOLUTION_CHANGED') {
+                        try { updateSize(av.getCurrentStreamInfo()); } catch (_) {}
+                    }
+                },
                 oncurrentplaytime(ms) {
                     if (!active() || seeking || ended) return;
                     time = ms / 1000; emit('timeupdate');
@@ -117,7 +128,7 @@ function attachAVPlay(video, av) {
             av.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
             try { av.setSilentSubtitle(true); } catch (_) {}
             if (/\.m3u8(?:[?#]|$)/i.test(url)) {
-                try { av.setStreamingProperty('ADAPTIVE_INFO', 'FIXED_MAX_RESOLUTION=3840X2160'); } catch (_) {}
+                try { av.setStreamingProperty('ADAPTIVE_INFO', 'STARTBITRATE=LOWEST|FIXED_MAX_RESOLUTION=3840X2160'); } catch (_) {}
             }
             av.prepareAsync(() => {
                 if (!active()) return;
@@ -145,6 +156,7 @@ function attachAVPlay(video, av) {
         playing = false; emit('pause');
     };
     Object.defineProperties(surface, {
+        nativeVideoSize: {value: true},
         src: {get: () => surface.getAttribute('src') || '', set: url => surface.setAttribute('src', url)},
         currentTime: {get: () => queued !== null ? queued : seeking ? seekTarget : time, set: seek},
         duration: {get: () => duration}, paused: {get: () => !playing}, ended: {get: () => ended},

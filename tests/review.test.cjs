@@ -239,7 +239,8 @@ test('automatic failover tries each equivalent line once, retains progress, and 
     v.events.loadedmetadata();v.currentTime=42;v.events.timeupdate();v.events.error();await Promise.resolve();
     assert(v.src.endsWith('two.mp4'));v.events.error();await Promise.resolve();assert(v.src.endsWith('three.mp4'));
     v.events.loadedmetadata();assert.equal(v.currentTime,42);v.events.error();await Promise.resolve();
-    assert(v.src.endsWith('three.mp4'));assert.equal(get('play-label').textContent,'重试');assert.equal(p.state().phase,'error');p.close();
+    assert.equal(v.src,undefined);assert.equal(get('play-label').textContent,'重试');assert.equal(p.state().phase,'error');
+    p.togglePlay();assert(v.src.endsWith('three.mp4'));v.events.loadedmetadata();assert.equal(v.currentTime,42);p.close();
 });
 
 test('archive alternate encodes share a master while an independent edit stays explicitly selectable',async()=>{
@@ -338,6 +339,28 @@ test('an advertised 4K line uses the resolution in its stream manifest and keeps
     const res=await q.summarize({tracks:[{name:'4K',episodes:[{label:'正片',url:'https://example.org/m.m3u8'}]}]},'HD中字');
     const row=res.items[0];assert.equal(row.quality,'720p · 2 Mbps');assert(!row.marked);assert.equal(row.bitrate,2000000);
     assert.equal(row.master,'https://example.org/m.m3u8');assert.equal(row.url,'https://example.org/720.m3u8');
+});
+
+test('Q60R auto playback keeps a compatible bitrate ladder ahead of a fixed file', async()=>{
+    const playlist='https://example.org/film.m3u8';
+    const body=hls('#EXT-X-STREAM-INF:BANDWIDTH=550000,RESOLUTION=640x360','low.m3u8',
+        '#EXT-X-STREAM-INF:BANDWIDTH=4700000,RESOLUTION=1920x1080','high.m3u8');
+    const q=service('quality.js',{'./catalog-net':{...require('../service/catalog-net'),
+        cached:(key,time,load)=>load(),readDocument:async url=>({url,body})}});
+    const film={tracks:[
+        {name:'自动',episodes:[{label:'正片',url:playlist}]},
+        {name:'4K',spec:{width:3840,height:2160},episodes:[{label:'正片',url:'https://example.org/4k.mp4'}]},
+        {name:'HD',spec:{width:1920,height:1080},episodes:[{label:'正片',url:'https://example.org/hd.mp4'}]}
+    ]};
+    const [adaptive,fixed,hd]=(await q.summarize(film,'正片','samsung-q60r')).items;
+    assert.equal(adaptive.url,playlist);assert.equal(adaptive.adaptive,true);
+    assert.ok(adaptive.rank>hd.rank && hd.rank>fixed.rank);assert.equal(fixed.url,film.tracks[1].episodes[0].url);
+    const [other,uhd]=(await q.summarize(film,'正片')).items;
+    assert.equal(other.url,'https://example.org/high.m3u8');assert.ok(other.rank<uhd.rank);
+    const mixed=body+'\n#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=3840x2160,CODECS="av01.0.08M"\nunsupported.m3u8';
+    assert.equal(q.master(mixed,playlist,'samsung-q60r').url,'https://example.org/high.m3u8');
+    const audioOnly=body+'\n#EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS="mp4a.40.2"\naudio.m3u8';
+    assert.equal(q.master(audioOnly,playlist,'samsung-q60r').url,'https://example.org/high.m3u8');
 });
 
 test('quality lookups discard results for previous episodes and prefer the active source only on an equal rank',async()=>{
@@ -460,7 +483,19 @@ test('a live channel fails over to its other addresses and steps between channel
     v.events.error();await Promise.resolve();assert(v.src.endsWith('2.m3u8'));
     v.duration=Infinity;v.events.loadedmetadata();v.events.playing();
     assert(p.handleKey({keyCode:33}));assert(p.handleKey({keyCode:34}));assert.deepEqual(steps,[1,-1]);
+    assert(p.handleKey({keyCode:427}));assert(p.handleKey({keyCode:428}));assert.deepEqual(steps,[1,-1,1,-1]);
     assert(p.handleKey({keyCode:417}));assert.equal(v.currentTime,0);p.close();
+});
+
+test('a Q60R live mirror gets a full retry if no faster address starts',async()=>{
+    const {player:p,video:v,advance}=player({GarageVaultPlatform:{liveMirrorWaitMs:9000}});
+    p.open({live:true,urls:['https://example.org/slow.m3u8','https://example.org/other.m3u8']});
+    advance(8999);assert.equal(p.state().index,0);
+    advance(1);await Promise.resolve();assert.equal(p.state().index,1);
+    v.events.error();await Promise.resolve();assert.equal(p.state().index,0);
+    advance(15000);assert.equal(p.state().phase,'connecting');
+    v.events.loadedmetadata();v.events.playing();v.currentTime=2;v.events.timeupdate();
+    assert.equal(p.state().phase,'playing');p.close();
 });
 
 test('metadata and repeated waiting events cannot postpone failover or recycle stalled lines',async()=>{
@@ -483,11 +518,21 @@ test('a frozen clock after real playback recovers from that position without a w
 
 test('single-line timeout retries and the manual retry have independent budgets',async()=>{
     const {player:p,video:v,advance}=player();let loads=0;
-    v.load=()=>{loads++;v.currentTime=0;};
+    v.load=()=>{if(v.src)loads++;v.currentTime=0;};
     p.open({urls:['https://example.org/a.mp4']});
     for(let i=0;i<3;i++){v.events.loadedmetadata();advance(25000);}
-    assert.equal(loads,3);assert.equal(p.state().phase,'error');
+    assert.equal(loads,3);assert.equal(p.state().phase,'error');assert.equal(v.src,undefined);
     p.togglePlay();advance(25000);assert.equal(loads,5);p.close();
+});
+
+test('automatic fixed bitrate recovery keeps the position and a manual line choice',()=>{
+    const {player:p,video:v,advance}=player();
+    const movie={urls:['https://example.org/high.mp4','https://example.org/medium.mp4','https://example.org/low.mp4'],
+        specs:[{bitrate:6500000},{bitrate:3100000},{bitrate:1000000}],reduceBitrateOnStall:true};
+    p.open(movie);v.events.loadedmetadata();v.currentTime=21;v.events.timeupdate();advance(6100);
+    assert.equal(p.state().index,2);v.events.loadedmetadata();assert.equal(v.currentTime,21);
+    p.switchLine(0);v.events.loadedmetadata();v.currentTime=22;v.events.timeupdate();advance(6100);
+    assert.equal(p.state().index,0);p.close();
 });
 
 test('a short native checkpoint is preserved when the pipeline initially reports zero',()=>{
