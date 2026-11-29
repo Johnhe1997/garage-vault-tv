@@ -10,8 +10,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter;
 
 @UnstableApi
-final class TclRenderersFactory extends DefaultRenderersFactory {
-    TclRenderersFactory(Context context) {
+final class TvRenderersFactory extends DefaultRenderersFactory {
+    TvRenderersFactory(Context context) {
         super(context);
         setEnableDecoderFallback(true);
     }

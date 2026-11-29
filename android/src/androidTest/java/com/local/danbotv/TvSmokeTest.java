@@ -32,6 +32,10 @@ public class TvSmokeTest {
     private Activity activity;
     private WebView web;
 
+    private String profile() {
+        return InstrumentationRegistry.getArguments().getString("tvProfile", "z7x");
+    }
+
     @Before public void launch() throws Exception {
         media.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
@@ -59,9 +63,12 @@ public class TvSmokeTest {
             }
         });
         media.start();
-        Intent intent = new Intent().setClassName(device.getTargetContext(), "com.local.danbotv.TvActivity")
-            .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        android.content.pm.PackageManager packages = device.getTargetContext().getPackageManager();
+        String appId = device.getTargetContext().getPackageName();
+        assertNotNull("Standard launcher entry", packages.getLaunchIntentForPackage(appId));
+        Intent intent = packages.getLeanbackLaunchIntentForPackage(appId);
+        assertNotNull("TV launcher entry", intent);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         activity = device.startActivitySync(intent);
         device.runOnMainSync(() -> web = findWeb(activity.findViewById(android.R.id.content)));
         waitFor("!!(window.GarageVaultPlayer && document.querySelector('.card'))");
@@ -106,20 +113,58 @@ public class TvSmokeTest {
         device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         waitFor("document.querySelector('[data-tab=home]').hasAttribute('aria-current')");
     }
+
+    // Run with upgradeStage=save on the previous signed APK, then upgrade it in place
+    // and run with upgradeStage=verify using the same instrumentation installation.
+    @Test public void favoriteSurvivesUpgrade() throws Exception {
+        String stage = InstrumentationRegistry.getArguments().getString("upgradeStage");
+        org.junit.Assume.assumeNotNull(stage);
+        android.content.SharedPreferences saved = device.getTargetContext().getSharedPreferences("upgradeTest", 0);
+        String favorites = "localStorage.getItem('danbo.favorites')";
+        if ("save".equals(stage)) {
+            String card = "document.querySelector('.shelf .card:not(.ghost):not(.more)')";
+            waitFor("!!" + card);
+            js(card + ".focus()");
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            String button = "document.querySelector('[data-key=favorite]')";
+            waitFor("!!" + button);
+            if ("true".equals(js(button + ".getAttribute('aria-pressed') === 'false'"))) {
+                js(button + ".focus()");
+                device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            }
+            waitFor(button + ".getAttribute('aria-pressed') === 'true'");
+            assertTrue(saved.edit().putString("favorites", js(favorites)).commit());
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            waitFor("!!document.querySelector('[data-key^=fav-]')");
+            // WebView batches localStorage writes. Let it flush before the runner kills
+            // the process, then verify in a fresh run on the old APK before upgrading.
+            device.runOnMainSync(() -> activity.moveTaskToBack(true));
+            SystemClock.sleep(6000);
+        } else {
+            assertEquals("verify", stage);
+            assertNotNull(saved.getString("favorites", null));
+            assertEquals(saved.getString("favorites", null), js(favorites));
+            waitFor("!!document.querySelector('[data-key^=fav-]')");
+        }
+    }
     @Test public void selectsTheRenditionForTheInstalledProfile() throws Exception {
-        String profile = InstrumentationRegistry.getArguments().getString("tvProfile", "z7x");
-        int expectedHeight = "tcl-65a400-pro".equals(profile) ? 2160 : 1080;
+        int expectedHeight = 1080;
+        if ("tcl-65a400-pro".equals(profile())) expectedHeight = 2160;
+        if ("android-tv".equals(profile())) {
+            android.view.Display.Mode mode = activity.getWindowManager().getDefaultDisplay().getMode();
+            int height = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+            expectedHeight = height >= 4320 ? 4320 : height >= 2160 ? 2160 : height >= 1080 ? 1080 : 720;
+        }
         try (InputStream fixture = device.getContext().getAssets().open("profile-check.js")) {
             js(new Buffer().readFrom(fixture).readUtf8());
         }
         waitFor("window.testRenditionHeight === " + expectedHeight);
-        String expectedFile = expectedHeight == 2160 ? "master.m3u8" : "hd.m3u8";
+        String expectedFile = "z7x".equals(profile()) ? "hd.m3u8" : "master.m3u8";
         assertEquals("true", js("window.testRenditionUrl.endsWith('" + expectedFile + "')"));
     }
 
     @Test public void playsUhdHlsOnTheTclProfile() throws Exception {
-        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(
-            InstrumentationRegistry.getArguments().getString("tvProfile")));
+        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(profile()));
         String url = JSONObject.quote(media.url("/tcl-uhd.m3u8").toString());
         js("GarageVaultPlayer.open({title:'4K',urls:[" + url + "]})");
         waitFor("GarageVaultPlayer.state().phase === 'playing' && document.getElementById('video').currentTime > 0.5"
@@ -148,8 +193,9 @@ public class TvSmokeTest {
     }
 
     @Test public void visibleFramesAfterRemoteSeeks() throws Exception {
-        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(InstrumentationRegistry.getArguments().getString("tvProfile")));
-        for (String file : new String[]{"seek.mp4", "seek-4k.m3u8"}) {
+        org.junit.Assume.assumeFalse("z7x".equals(profile()));
+        boolean universal = "android-tv".equals(profile());
+        for (String file : new String[]{"seek.mp4", universal ? "adaptive.m3u8" : "seek-4k.m3u8"}) {
             String url = JSONObject.quote(media.url("/" + file).toString());
             js("GarageVaultPlayer.open({title:'Seek test',urls:[" + url + "],start:2})");
             waitFor("GarageVaultPlayer.state().phase === 'playing'");
@@ -168,14 +214,20 @@ public class TvSmokeTest {
             expectColor(Color.YELLOW, 30);
             device.sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PLAY);
             waitFor("GarageVaultPlayer.state().phase === 'playing'");
-            if (file.endsWith(".m3u8")) assertEquals("3840", js("document.getElementById('video').videoWidth"));
+            if (file.equals("seek-4k.m3u8")) assertEquals("3840", js("document.getElementById('video').videoWidth"));
+            if (file.equals("adaptive.m3u8")) {
+                String decodedWidth = js("document.getElementById('video').videoWidth");
+                if (Integer.parseInt(js("AndroidTvMedia.displayHeight()")) < 2160) assertEquals("1280", decodedWidth);
+                String expected = InstrumentationRegistry.getArguments().getString("expectedAdaptiveWidth");
+                if (expected != null) assertEquals(expected, decodedWidth);
+            }
             js("GarageVaultPlayer.close()");
         }
     }
 
     // Both MP4 dimension fields report 853 x 480. The H.264 sequence header specifies 854 x 480.
     @Test public void decodesAvcWhenTheMp4RoundsItsWidthDown() throws Exception {
-        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(InstrumentationRegistry.getArguments().getString("tvProfile")));
+        org.junit.Assume.assumeFalse("z7x".equals(profile()));
         String url = JSONObject.quote(media.url("/rounded-width.mp4").toString());
         js("GarageVaultPlayer.open({title:'AVC',urls:[" + url + "]})");
         waitFor("GarageVaultPlayer.state().phase === 'playing'");
@@ -183,7 +235,7 @@ public class TvSmokeTest {
     }
 
     @Test public void audioOnlyMovieLineFallsBackToVideo() throws Exception {
-        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(InstrumentationRegistry.getArguments().getString("tvProfile")));
+        org.junit.Assume.assumeFalse("z7x".equals(profile()));
         String audio = JSONObject.quote(media.url("/audio-only.m4a").toString());
         String video = JSONObject.quote(media.url("/seek.mp4").toString());
         js("GarageVaultPlayer.open({title:'Movie',urls:[" + audio + "," + video + "]})");
@@ -192,7 +244,7 @@ public class TvSmokeTest {
     }
 
     @Test public void detailBannersFollowTheirTitles() throws Exception {
-        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(InstrumentationRegistry.getArguments().getString("tvProfile")));
+        org.junit.Assume.assumeFalse("z7x".equals(profile()));
         try (InputStream fixture = device.getContext().getAssets().open("detail-check.js")) {
             js(new Buffer().readFrom(fixture).readUtf8());
         }
@@ -217,5 +269,20 @@ public class TvSmokeTest {
             device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             waitFor("!GarageVaultPlayer.isOpen()");
         }
+    }
+
+    @Test public void playsAnOnlineBlenderFilm() throws Exception {
+        org.junit.Assume.assumeTrue("blender".equals(InstrumentationRegistry.getArguments().getString("online")));
+        js("(async () => {"
+            + "const catalog=GarageVaultPlatform.catalog, source='blender_movies';"
+            + "const page=await catalog('sourcePage',{source,query:'Charge'});"
+            + "const film=page.items.find(item => item.originalTitle.toLowerCase()==='charge');"
+            + "const lines=await catalog('streamQuality',{source,id:film.id});"
+            + "const urls=lines.items.filter(line => !line.unsupported).sort((a,b)=>b.rank.localeCompare(a.rank)).map(line=>line.url);"
+            + "GarageVaultPlayer.open({title:film.title,urls});"
+            + "})().catch(e=>window.onlineError=String(e))");
+        waitFor("!!window.onlineError || (GarageVaultPlayer.state().phase === 'playing' && document.getElementById('video').currentTime > 5)");
+        assertEquals("null", js("window.onlineError || null"));
+        assertEquals("true", js("document.getElementById('video').videoWidth > 0"));
     }
 }

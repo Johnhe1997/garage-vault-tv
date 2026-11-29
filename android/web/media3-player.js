@@ -1,7 +1,7 @@
 'use strict';
 
 // The catalog keeps its existing controls and history. The SurfaceView below it owns all media.
-function attachTclPlayer(video, bridge) {
+function attachPlayer(video, bridge) {
     const surface = document.createElement('div');
     surface.id = video.id;
     video.parentNode.replaceChild(surface, video);
@@ -15,7 +15,7 @@ function attachTclPlayer(video, bridge) {
         state = {}; metadata = requested = false; phase = ''; target = null; seekId = 0;
         audio = []; captions = [];
         const url = surface.getAttribute('src') || '';
-        document.body.classList.toggle('tcl-playing', !!url);
+        document.body.classList.toggle('media3-playing', !!url);
         bridge.open(++generation, url, !document.getElementById('player').classList.contains('live'));
     };
     surface.play = () => {
@@ -45,7 +45,7 @@ function attachTclPlayer(video, bridge) {
             set enabled(value) { if (value) { selected = i; command('audio', row.group, row.index); } }
         });
     }
-    window.tclPlaybackUpdate = (session, request, next) => {
+    window.androidTvPlaybackUpdate = (session, request, next) => {
         if (session !== generation) return;
         if (next.error) { state = next; requested = false; emit('error'); return; }
         if (request < seekId) return;
@@ -95,4 +95,4 @@ function attachTclPlayer(video, bridge) {
     });
 }
 
-module.exports = {attachTclPlayer};
+module.exports = {attachPlayer};

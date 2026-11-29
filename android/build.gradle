@@ -3,10 +3,11 @@ plugins {
 }
 def appInfo = new groovy.json.JsonSlurper().parse(file('../app/appinfo.json'))
 def parts = appInfo.version.tokenize('.').collect { it.toInteger() }
-// Select playback for the panel even when the Android desktop renders at 1080p.
 def tvProfile = providers.gradleProperty('tvProfile').getOrElse('z7x')
-def tcl = tvProfile == 'tcl-65a400-pro'
-if (tcl) layout.buildDirectory.set(file('build/tcl-65a400-pro'))
+def flavor = [z7x: 'z7x', 'tcl-65a400-pro': 'tcl', 'android-tv': 'universal'][tvProfile]
+if (flavor == null) throw new GradleException("Unknown Android TV profile: ${tvProfile}")
+def useMedia3 = flavor != 'z7x'
+if (useMedia3) layout.buildDirectory.set(file("build/${tvProfile}"))
 android {
     namespace 'com.local.danbotv'
     compileSdk 35
@@ -28,7 +29,11 @@ android {
     }
     flavorDimensions += 'television'
     productFlavors {
-        create(tcl ? 'tcl' : 'z7x') { dimension 'television' }
+        create(flavor) { dimension 'television' }
+    }
+    if (useMedia3) {
+        sourceSets.getByName(flavor).java.srcDir 'src/media3/java'
+        sourceSets.getByName(flavor).assets.srcDir 'src/media3/assets'
     }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/web/assets')
     sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/web/res')
@@ -46,7 +51,7 @@ tasks.named('preBuild').configure { dependsOn webAssets }
 
 dependencies {
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    if (tcl) {
+    if (useMedia3) {
         def media3 = '1.9.4'
         implementation "androidx.media3:media3-exoplayer:$media3"
         implementation "androidx.media3:media3-exoplayer-hls:$media3"

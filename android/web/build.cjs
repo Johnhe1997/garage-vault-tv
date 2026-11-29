@@ -6,7 +6,7 @@ const esbuild = require('esbuild');
 const android = path.resolve(__dirname, '..');
 const app = path.join(android, '../app');
 const profile = process.argv[2] || 'z7x';
-const profiles = {z7x: 'xgimi-z7x', 'tcl-65a400-pro': 'tcl-65a400-pro'};
+const profiles = {z7x: 'xgimi-z7x', 'tcl-65a400-pro': 'tcl-65a400-pro', 'android-tv': 'android-tv'};
 if (!Object.hasOwn(profiles, profile)) throw Error('Unknown Android TV profile: ' + profile);
 
 const generated = path.join(android, 'build', profile === 'z7x' ? '' : profile, 'generated/web');
@@ -44,7 +44,7 @@ async function build() {
     });
     const stylesheet = fs.readFileSync(path.join(app, 'app.css'), 'utf8') + '\n' +
         fs.readFileSync(path.join(__dirname, 'compat.css'), 'utf8') +
-        (profile === 'tcl-65a400-pro' ? '\n' + fs.readFileSync(path.join(__dirname, 'tcl.css'), 'utf8') : '');
+        (profile === 'z7x' ? '' : '\n' + fs.readFileSync(path.join(__dirname, 'media3.css'), 'utf8'));
     const css = await esbuild.transform(stylesheet, {loader: 'css', target: 'chrome66'});
     fs.writeFileSync(path.join(assets, 'app.css'), css.code);
     fs.writeFileSync(path.join(assets, 'index.html'), html.replace(scripts, '').replace('</head>', '<script defer src="tv.js"></script>\n</head>'));
