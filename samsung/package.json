@@ -1,0 +1,16 @@
+{
+  "name": "garage-vault-samsung-build",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "core-js": "3.51.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.2"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

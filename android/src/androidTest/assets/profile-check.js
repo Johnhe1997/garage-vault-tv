@@ -22,7 +22,7 @@
         return realFetch(input, init);
     };
     try {
-        const result = await GarageVaultCatalog('streamQuality', {source: 'danbo_resource_19', id});
+        const result = await GarageVaultPlatform.catalog('streamQuality', {source: 'danbo_resource_19', id});
         window.testRenditionHeight = result.items[0].height;
     } finally {
         window.fetch = realFetch;

@@ -10,9 +10,8 @@ const assets = path.join(generated, 'assets');
 const drawable = path.join(generated, 'res/drawable-nodpi');
 
 const profile = process.argv[2] || 'z7x';
-// A zero preference uses the catalog’s normal ranking up to 4K.
-const heights = {z7x: 1080, 'tcl-65a400-pro': 0};
-if (!Object.hasOwn(heights, profile)) throw Error('Unknown Android TV profile: ' + profile);
+const profiles = {z7x: 'xgimi-z7x', 'tcl-65a400-pro': 'tcl-65a400-pro'};
+if (!Object.hasOwn(profiles, profile)) throw Error('Unknown Android TV profile: ' + profile);
 
 async function build() {
     fs.rmSync(generated, {recursive: true, force: true});
@@ -31,7 +30,7 @@ async function build() {
     await esbuild.build({
         stdin: { contents: entries.map(file => 'require(' + JSON.stringify(file) + ');').join('\n'), resolveDir: android },
         outfile: path.join(assets, 'tv.js'), bundle: true, target: 'chrome66', legalComments: 'eof',
-        define: {TV_PREFERRED_HEIGHT: String(heights[profile])},
+        define: {TV_PLAYBACK_PROFILE: JSON.stringify(profiles[profile])},
         plugins: [{
             name: 'android-catalog',
             setup(build) {

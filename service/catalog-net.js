@@ -5,7 +5,7 @@ const https = require('https');
 const dns = require('dns');
 const { TextDecoder } = require('util');
 const { version } = require('./package.json');
-const { positive, publicHttp, cleanText, cached } = require('./catalog-common');
+const {positive, publicHttp, cleanText, cached} = require('./catalog-common');
 
 // Media hosts come from upstream catalogs. Connect only to a public DNS answer.
 function publicLookup(tls,host, options, callback) {

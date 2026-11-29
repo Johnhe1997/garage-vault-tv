@@ -35,6 +35,10 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install Samsung build dependencies
+        run: npm --prefix samsung ci --no-audit --no-fund
+      - name: Test the packaged Samsung widget and AVPlay
+        run: npm --prefix samsung test
       - name: Run offline regressions
         run: node --test tests/*.test.cjs
       - uses: actions/setup-java@v4
@@ -54,8 +58,8 @@ jobs:
           ./gradlew --no-daemon -PtvProfile=tcl-65a400-pro assembleRelease assembleDebugAndroidTest
           version=$(node -p "require('../app/appinfo.json').version")
           python3 verify-apk.py build/tcl-65a400-pro/outputs/apk/release/GarageVaultTV-release-unsigned.apk "../dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
-      - name: Check the README install commands and package checksums
-        run: node tools/release.js check-readme
+      - name: Check the packages and all README checksums
+        run: node tools/release.js check
       - name: Check the requested release on main
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
         env:
@@ -109,6 +113,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install Samsung build dependencies
+        run: npm --prefix samsung ci --no-audit --no-fund
       - name: Create or verify the requested annotated tag
         if: github.ref == 'refs/heads/main'
         env:
@@ -117,7 +123,11 @@ jobs:
           TAG: ${{ inputs.release_tag || needs.check.outputs.merged_release }}
           RELEASE_NOTES: ${{ inputs.notes }}
         run: |
-          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$(git rev-parse HEAD)"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          else
+            test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$(git rev-parse HEAD)"
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
@@ -127,7 +137,7 @@ jobs:
           fi
           node tools/release.js tag "$RUNNER_TEMP/release-notes.md"
           git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG:refs/tags/$TAG"
-      - name: Publish the checked packages and verify both downloads
+      - name: Publish the checked packages and verify all three downloads
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
