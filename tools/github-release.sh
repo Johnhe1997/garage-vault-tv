@@ -55,6 +55,7 @@ verify_asset() {
 }
 verify_asset "$ipk"
 verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_z7x.apk"
+verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_tcl-65a400-pro.apk"
 if [[ -f samsung/build.cjs ]]; then
     node samsung/build.cjs "$tmp"
     widget="garage-vault-tv_${RELEASE_TAG#v}_samsung-q60r_unsigned.wgt"

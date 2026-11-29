@@ -41,6 +41,8 @@ test('prepare, verify and retry a release against a local bare origin', t => {
     fs.mkdirSync(path.join(work,'dist'));
     const apk = 'dist/garage-vault-tv_1.2.3_z7x.apk';
     write(apk, 'test Android package');
+    const tclApk = 'dist/garage-vault-tv_1.2.3_tcl-65a400-pro.apk';
+    write(tclApk, 'test TCL package');
     ok('prepare');
     const artifact = 'dist/garage-vault-tv_1.2.3_all.ipk';
     const bytes = fs.readFileSync(path.join(work,artifact));
@@ -49,6 +51,9 @@ test('prepare, verify and retry a release against a local bare origin', t => {
     assert.ok(docs.includes('v1.2.3 IPK · SHA-256 `'+digest+'`'));
     assert.equal(docs.split('ares-install -d myTV ./garage-vault-tv_1.2.3_all.ipk').length-1, 2);
     assert.ok(docs.includes('/releases/download/v1.2.3/garage-vault-tv_1.2.3_all.ipk'));
+    write(tclApk, 'changed TCL package');
+    assert.notEqual(run('check-readme').status, 0);
+    write(tclApk, 'test TCL package');
     write(apk, 'different Android package');
     assert.notEqual(run('check-readme').status, 0);
     write(apk, 'test Android package');

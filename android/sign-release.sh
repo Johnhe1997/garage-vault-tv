@@ -8,8 +8,14 @@ password="${GARAGE_VAULT_PASSWORD_FILE:-$key_dir/store-password}"
 alias="${GARAGE_VAULT_KEY_ALIAS:-garage-vault-tv}"
 version=$(node -p "require('./app/appinfo.json').version")
 tools="$ANDROID_HOME/build-tools/35.0.0"
-out="dist/garage-vault-tv_${version}_z7x.apk"
-unsigned=android/build/outputs/apk/release/GarageVaultTV-release-unsigned.apk
+profile=${1:-z7x}
+case "$profile" in
+    z7x) build=android/build ;;
+    tcl-65a400-pro) build=android/build/tcl-65a400-pro ;;
+    *) echo "Unknown Android TV profile: $profile" >&2; exit 2 ;;
+esac
+out="dist/garage-vault-tv_${version}_${profile}.apk"
+unsigned="$build/outputs/apk/release/GarageVaultTV-release-unsigned.apk"
 mkdir -p dist
 stage=$(mktemp -d dist/.sign-XXXXXX)
 trap 'rm -rf "$stage"' EXIT

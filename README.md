@@ -1,18 +1,33 @@
 # Garage Vault TV · 车房宝库 TV 版
 
-在极米 Z7X 投影仪、LG webOS 或三星 Q60R 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
+在 TCL 65A400 Pro、极米 Z7X 投影仪、LG webOS 或三星 Q60R 电视上打开 **车房宝库**，用遥控器浏览电影、剧集、综艺和直播，选好节目后直接播放。
 
-Open **Garage Vault** on an XGIMI Z7X projector, LG webOS TV or Samsung Q60R TV to browse films, series, variety shows and live TV with the remote. Playback uses Android media decoding, the native webOS player or Samsung AVPlay. The on-screen interface is in Simplified Chinese.
+Open **Garage Vault** on a TCL 65A400 Pro, XGIMI Z7X projector, LG webOS TV or Samsung Q60R TV to browse films, series, variety shows and live TV with the remote. Playback uses Android media decoding, the native webOS player or Samsung AVPlay. The on-screen interface is in Simplified Chinese.
 
-[简体中文](#简体中文) · [English](#english) · [极米 Z7X APK][apk] · [LG IPK][ipk] · [Samsung Q60R WGT][wgt] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
+[简体中文](#简体中文) · [English](#english) · [TCL 65A400 Pro APK][tcl-apk] · [极米 Z7X APK][apk] · [LG IPK][ipk] · [Samsung Q60R WGT][wgt] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
 
-v0.9.0 Z7X APK · SHA-256 `3b140168c778601dd0592ec9ebd35539d77e9746446767d5195c8f0a1f33effe`
+v0.10.0 TCL 65A400 Pro APK · SHA-256 `7c28b6e73d447b2c8013a68cbb16ada5c67852da4b8c1a45171ca130d1669cb0`
 
-v0.9.0 IPK · SHA-256 `c2d1923e51379c6cf5b8122786cf55b05780af02b702c5d278f0503594bb5190`
+v0.10.0 Z7X APK · SHA-256 `7c5dec979751ea8cf64cd661ef64a648fa024b04b7e1c3e770583ad024803fad`
 
-v0.9.0 Samsung Q60R WGT (unsigned) · SHA-256 `dd8b94935409becd8fe1f28471e6e7a80490c078dba0613c14104152249c8693`
+v0.10.0 IPK · SHA-256 `76bab9a8ccc4bc26cd368b54993ff82fb8f3066078ae9bd3bf3acebcfa13d407`
+
+v0.10.0 Samsung Q60R WGT (unsigned) · SHA-256 `a3eab3025f46daf124df250d68122ec703651fd3d3f8af18bf8b6922e7e08c03`
 
 ## 简体中文
+
+### 安装到 TCL 65A400 Pro
+
+TCL 台湾将这款 4K 机型列为 Google TV。TCL 安装包适用于支持安装第三方 APK 的 Android 9（API 28）及以上固件，使用电视的 WebView 和媒体解码器。[TCL 官方规格][tcl-spec]
+
+1. 下载 **TCL 65A400 Pro APK** 并复制到 U 盘。在电视文件管理器中打开 APK，按固件提示完成安装，在应用列表打开 **车房宝库**。[下载 TCL 安装包][tcl-apk]
+2. 如果电视已授权电脑通过 ADB 调试，也可以在下载目录执行以下命令。使用同一签名覆盖安装会保留观看历史和收藏。[Android 安装说明][adb]
+
+```sh
+adb install -r ./garage-vault-tv_0.10.0_tcl-65a400-pro.apk
+```
+
+TCL 版按最高 2160p 选择可单独播放的线路。桌面的渲染分辨率不会限制选源，带独立音轨的自适应清单仍交由播放器选择码率。在 Android TV 14 ARM64 模拟器上，已验证电视桌面入口、方向键、确定、返回、MP4 和 HLS 续播及暂停。H.264 HLS 测试片实播分辨率为 3840 × 2160。TCL 真机上的遥控器、HDR 和杜比视界输出仍待验证。
 
 ### 安装到极米 Z7X
 
@@ -21,7 +36,7 @@ v0.9.0 Samsung Q60R WGT (unsigned) · SHA-256 `dd8b94935409becd8fe1f28471e6e7a80
 3. 已经通过 ADB 授权连接投影仪的用户也可以在下载目录运行以下命令。以后用同一签名的新版覆盖安装可以保留本机收藏和观看进度。
 
 ```sh
-adb install -r ./garage-vault-tv_0.9.0_z7x.apk
+adb install -r ./garage-vault-tv_0.10.0_z7x.apk
 ```
 
 APK 面向 Android 9（API 28）及以上版本，使用系统 WebView 和 Android 媒体解码。界面、15 个点播目录、两份直播配置和备用榜单都在包内，联网即可使用。对于可单独选择的已知清晰度，自动选线优先匹配 1080p，带独立音轨的自适应清单由播放器自行选择码率。[Z7X 固件机型记录][z7x] · [Android TV 桌面规范][android-tv]
@@ -35,7 +50,7 @@ APK 面向 Android 9（API 28）及以上版本，使用系统 WebView 和 Andro
 3. 将 `myTV` 换成自己的电视名，执行安装命令。
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.9.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.10.0_all.ipk
 ```
 
 安装完成后，在 LG 主页找到黄色 **R★** 图标，打开 **车房宝库**。覆盖安装会沿用电视上已有的观看历史、收藏和筛选条件。
@@ -51,7 +66,7 @@ ares-install -d myTV ./garage-vault-tv_0.9.0_all.ipk
 3. 下载三星版未签名 WGT，解压后用自己的证书重新打包。下面以证书配置名 `MySamsungTV` 为例。在 `sdb devices` 中查到电视的目标名称，替换 `TV_NAME`。[下载三星 WGT][wgt]
 
 ```sh
-unzip garage-vault-tv_0.9.0_samsung-q60r_unsigned.wgt -d q60r-widget
+unzip garage-vault-tv_0.10.0_samsung-q60r_unsigned.wgt -d q60r-widget
 mkdir -p q60r-signed
 tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
 tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
@@ -95,17 +110,30 @@ node tools/preview.js
 
 运行 `node tools/package.js` 会在 `dist/` 生成 IPK 并打印 SHA-256。要更新包内备用片单，运行 `node tools/update-snapshot.js YYYY-MM-DD`，日期选用数据源已发布的一天。
 
-Android 构建使用 JDK 17、Node.js 及 Android SDK 35（Build Tools 35.0.0）。设置 `ANDROID_HOME`，在 `android/` 运行 `npm ci` 和 `./gradlew assembleDebug` 生成可安装的调试版。连接测试设备后，`./gradlew connectedDebugAndroidTest` 验证遥控器与播放。
+Android 构建使用 JDK 17、Node.js 及 Android SDK 35（Build Tools 35.0.0）。设置 `ANDROID_HOME`，在 `android/` 运行 `npm ci` 和 `./gradlew assembleDebug` 生成可安装的调试版。构建和测试 TCL 版时加上 `-PtvProfile=tcl-65a400-pro`。例如，连接测试设备后，运行 `./gradlew -PtvProfile=tcl-65a400-pro connectedDebugAndroidTest` 验证遥控器、画质选择和 4K 播放。
 
 ### 维护与发布
 
 维护者在同一次变更中更新中英文的功能说明、安装步骤和来源。电视上验证过的型号和结果记在「webOS 适配与实测」，每个版本的变更说明收录在 GitHub Releases。[维护约定](AGENTS.md) · [版本记录][releases]
 
-正式发版时同步应用、服务和三星清单版本，安装三星构建依赖，在 `android/` 运行 `./gradlew assembleRelease` 和 `bash sign-release.sh`。在仓库根目录运行 `node tools/release.js prepare` 更新三种安装包的下载信息。发布 PR 带有 `releases/vX.Y.Z.md` 双语说明并更新应用版本时，合并到 `main` 后会自动建标签、发布并重新下载校验三个附件。[发布工作流][workflow]
+正式发版时同步应用、服务和三星清单版本，安装三星构建依赖，在 `android/` 运行 `./gradlew assembleRelease` 和 `bash sign-release.sh` 打包极米版，再运行 `./gradlew -PtvProfile=tcl-65a400-pro assembleRelease` 和 `bash sign-release.sh tcl-65a400-pro` 打包 TCL 版。在仓库根目录运行 `node tools/release.js prepare` 更新四种安装包的下载信息。发布 PR 带有 `releases/vX.Y.Z.md` 双语说明并更新应用版本时，合并到 `main` 后会自动建标签、发布并重新下载校验四个附件。[发布工作流][workflow]
 
 也可通过已授权的 GitHub 客户端把发布提交同步到 `main`，在 Actions 的 **Run workflow** 选择 `main`，填入 `vX.Y.Z` 和双语发布说明。工作流会建立附注标签并完成同样的发布校验。留空版本号会执行只读检查。[从 GitHub 发版][workflow]
 
 ## English
+
+### Install on a TCL 65A400 Pro
+
+TCL Taiwan lists this 4K model with Google TV. The TCL APK runs on Android 9 (API 28) or later firmware that permits APK installation. It uses the TV’s system WebView and media decoders. [TCL specifications][tcl-spec]
+
+1. Download the **TCL 65A400 Pro APK** to a USB drive. Open it in the TV’s file manager, confirm the installation and launch **Garage Vault** from the apps list. [Download the TCL APK][tcl-apk]
+2. If the TV has already authorized your computer for ADB debugging, you can also run the command below from the download directory. Updating with the same signing certificate preserves watch history and favorites. [Android installation guide][adb]
+
+```sh
+adb install -r ./garage-vault-tv_0.10.0_tcl-65a400-pro.apk
+```
+
+The TCL build selects eligible streams up to 2160p regardless of the launcher’s rendering resolution. The player controls the bitrate of adaptive masters with separate audio. On an ARM64 Android TV 14 emulator, the app passed TV launcher, D-pad, OK, Back, MP4 and HLS resume and pause checks. An H.264 HLS test clip played at 3840 × 2160. The physical TCL remote, HDR and Dolby Vision output still need device testing.
 
 ### Install on an XGIMI Z7X
 
@@ -114,7 +142,7 @@ Android 构建使用 JDK 17、Node.js 及 Android SDK 35（Build Tools 35.0.0）
 3. If the projector already has an authorized ADB connection, you can also run the following command from the download directory. Upgrades signed with the same key retain favorites and watch progress on the device.
 
 ```sh
-adb install -r ./garage-vault-tv_0.9.0_z7x.apk
+adb install -r ./garage-vault-tv_0.10.0_z7x.apk
 ```
 
 The APK targets devices running Android 9 (API 28) or later and uses the system WebView and Android media decoders. The interface, 15 on-demand catalog configurations, two live channel lists and fallback charts ship inside the APK. Online sources require internet access. Automatic source selection prefers known streams that fit a 1080p display. The player selects the bitrate for adaptive masters with separate audio. [Z7X firmware report][z7x] · [Android TV launcher requirements][android-tv]
@@ -128,7 +156,7 @@ On an Android 9 ARM64 emulator with WebView 66, the signed APK passed installati
 3. Replace `myTV` with your paired device name and run the install command.
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.9.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.10.0_all.ipk
 ```
 
 After installation, select the yellow **R★** icon labeled **Garage Vault** on LG Home. An in-place upgrade preserves watch history, favorites and saved filters on the TV.
@@ -144,7 +172,7 @@ The target is the 2019 **QA55Q60RAJXXZ**. The widget includes the catalog and fa
 3. Download and unpack the unsigned Samsung WGT, then sign it with your TV certificate profile. Replace `MySamsungTV` with the profile name and `TV_NAME` with the target name shown by `sdb devices`. [Download Samsung WGT][wgt]
 
 ```sh
-unzip garage-vault-tv_0.9.0_samsung-q60r_unsigned.wgt -d q60r-widget
+unzip garage-vault-tv_0.10.0_samsung-q60r_unsigned.wgt -d q60r-widget
 mkdir -p q60r-signed
 tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
 tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
@@ -188,13 +216,13 @@ node tools/preview.js
 
 Run `node tools/package.js` to build the IPK in `dist/` and print its SHA-256 checksum. To refresh the bundled fallback charts, run `node tools/update-snapshot.js YYYY-MM-DD` with a date published by the data source.
 
-Android builds use JDK 17, Node.js and Android SDK 35 with Build Tools 35.0.0. Set `ANDROID_HOME`, enter `android/`, run `npm ci` and `./gradlew assembleDebug` to generate an installable debug APK. With a test device connected, run `./gradlew connectedDebugAndroidTest` to check the remote and player.
+Android builds use JDK 17, Node.js and Android SDK 35 with Build Tools 35.0.0. Set `ANDROID_HOME`, enter `android/`, run `npm ci` and `./gradlew assembleDebug` to generate an installable debug APK. Add `-PtvProfile=tcl-65a400-pro` to Gradle commands for the TCL build. With a test device connected, run `./gradlew -PtvProfile=tcl-65a400-pro connectedDebugAndroidTest` to check remote controls, stream selection and 4K playback.
 
 ### Maintenance and releases
 
 Update both language sections when features, installation steps or sources change. Record device models and observed results under “webOS adaptation and device testing.” Each release has its own bilingual notes on GitHub. [Maintainer guide](AGENTS.md) · [Release history][releases]
 
-Set the app, service and Samsung manifests to the same version, install the Samsung build dependencies, then run `./gradlew assembleRelease` and `bash sign-release.sh` in `android/`. At the repository root, run `node tools/release.js prepare` to refresh all three downloads. Merging a version change with bilingual notes in `releases/vX.Y.Z.md` into `main` creates the tag, publishes the packages and verifies all three downloads. [Release workflow][workflow]
+Set the app, service and Samsung manifests to the same version, install the Samsung build dependencies, then run `./gradlew assembleRelease` and `bash sign-release.sh` in `android/` for the projector. For TCL, run `./gradlew -PtvProfile=tcl-65a400-pro assembleRelease` and `bash sign-release.sh tcl-65a400-pro`. At the repository root, run `node tools/release.js prepare` to refresh all four downloads. Merging a version change with bilingual notes in `releases/vX.Y.Z.md` into `main` creates the tag, publishes the packages and verifies all four downloads. [Release workflow][workflow]
 
 You can also sync the release commit to `main` with an authorized GitHub client, then select **Run workflow** on `main` and enter `vX.Y.Z` and bilingual release notes. Actions creates the annotated tag and follows the same publication checks. Leave the version blank for a read-only check. [Publish from GitHub][workflow]
 
@@ -218,10 +246,13 @@ You can also sync the release commit to `main` with an authorized GitHub client,
 
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
-[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.9.0/garage-vault-tv_0.9.0_z7x.apk
+[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.10.0/garage-vault-tv_0.10.0_z7x.apk
 [z7x]: https://github.com/pengchujin/aerial-tv/issues/107
 [android-tv]: https://developer.android.com/training/tv/get-started/create
-[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.9.0/garage-vault-tv_0.9.0_all.ipk
+[tcl-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.10.0/garage-vault-tv_0.10.0_tcl-65a400-pro.apk
+[tcl-spec]: https://www.tcl-shop.com.tw/item/226/65%E5%90%8B%20A400%20Pro%20QD-Mini%20LED%20%E8%97%9D%E8%A1%93%E6%99%BA%E8%83%BD%E9%80%A3%E7%B6%B2%E6%B6%B2%E6%99%B6%E9%A1%AF%E7%A4%BA%E5%99%A8/?W=Search
+[adb]: https://developer.android.com/tools/adb#move
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.10.0/garage-vault-tv_0.10.0_all.ipk
 [releases]: https://github.com/Johnhe1997/garage-vault-tv/releases
 [workflow]: https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml
 [app]: app/
@@ -252,7 +283,7 @@ The project code is licensed under the GNU Affero General Public License v3. Fil
 [ghy]: https://ghyculturemedia.com/%e3%80%8a%e7%81%b5%e9%ad%82%e6%91%86%e6%b8%a1%e3%80%8b%e6%b5%ae%e7%94%9f%e6%a2%a6%e7%b3%bb%e5%88%97%e7%ac%ac%e4%b8%89%e9%83%a8%e4%bb%8a%e6%97%a5%e4%b8%8a%e7%ba%bf-%e9%95%bf%e4%bf%a1/?lang=cn
 [rockstar]: https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png
 
-[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.9.0/garage-vault-tv_0.9.0_samsung-q60r_unsigned.wgt
+[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.10.0/garage-vault-tv_0.10.0_samsung-q60r_unsigned.wgt
 [samsung-model]: https://developer.samsung.com/smarttv/develop/specifications/tv-model-groups.html
 [samsung-media]: https://developer.samsung.com/smarttv/develop/specifications/media-specifications/2019-tv-video-specifications.html
 [samsung-device]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html

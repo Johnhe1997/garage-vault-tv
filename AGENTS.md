@@ -14,7 +14,7 @@
 ## 开发与验证
 
 - `app/` 是 LG webOS 前端。遥控器导航和首页在 `app/app.js`，原生播放控制在 `app/player.js`。中英文应用名分别定义在 `app/appinfo.json` 和 `app/resources/en/appinfo.json`，页眉与页面标题也要对应。
-- `android/` 为极米 Z7X 构建独立 APK，复用 `app/` 和目录服务。安装与构建步骤见双语 README。用 JDK 17、Android SDK 35 和 Build Tools 35.0.0 构建。
+- `android/` 为 TCL 65A400 Pro 和极米 Z7X 构建独立 APK，复用 `app/` 和目录服务。安装与构建步骤见双语 README。用 JDK 17、Android SDK 35 和 Build Tools 35.0.0 构建。
 - 三星 Q60R（Tizen 5.0）使用 `samsung/` 的 AVPlay、网络适配器和 Chromium 63 构建。发布前运行 `npm --prefix samsung ci` 和 `npm --prefix samsung test`。WGT 与 LG 包使用同一版本号，在线发布未签名 WGT，每台电视的三星签名配置、DUID 和已签名包保存在本机。
 - `service/` 是随应用安装的 JavaScript 目录服务。片源配置在 `service/sources.json`，榜单备用数据由 `tools/update-snapshot.js` 维护。新增渠道、海报或宣传图时记录具体来源及用途。
 - 在仓库根目录运行 `node --test tests/*.test.cjs`。用 `node tools/preview.js` 预览界面。涉及遥控器焦点、原生解码、续播或桌面图标的改动，优先在已配对的 LG C2 上验证相应操作，记录实际观察到的型号、行为及未验证的范围。
@@ -24,12 +24,12 @@
 
 功能、导航、安装步骤、兼容性或来源发生变化时，同一次提交更新 README 的「简体中文」和「English」。两种语言保留相同的操作步骤、限制和实测结论。片源数量对照 `service/sources.json`，素材与上游参考项目列在 Credits。历史版本说明写入相应的 GitHub Release，README 保留当前下载入口与校验值。[README](README.md) · [历史版本](https://github.com/Johnhe1997/garage-vault-tv/releases)
 
-README 顶部的三个校验值、双语安装命令和安装包下载链接由 `node tools/release.js prepare` 更新。编辑说明时保留这些字段，`node tools/release.js check-readme` 可以单独核对。纯文档、测试或维护流程更新照常提交并推送到 GitHub `main`，沿用现有应用版本和 Release。
+README 顶部的四个校验值、双语安装命令和安装包下载链接由 `node tools/release.js prepare` 更新。编辑说明时保留这些字段，`node tools/release.js check-readme` 可以单独核对。纯文档、测试或维护流程更新照常提交并推送到 GitHub `main`，沿用现有应用版本和 Release。
 
 ## 正式上线
 
 1. 在 `app/appinfo.json`、`service/package.json` 和 `samsung/config.xml` 填入同一个新的 `X.Y.Z`。更新双语功能说明，准备一份 UTF-8 发布说明，写清用户可见变化、适配范围及实际验证情况，中英文各一段。
-   在 `android/` 执行 `npm ci`、`./gradlew assembleRelease`、`bash sign-release.sh`。签名脚本从本机 `~/.config/garage-vault-tv/` 读取 `release.p12` 和 `store-password`；也支持 `GARAGE_VAULT_KEYSTORE`、`GARAGE_VAULT_PASSWORD_FILE` 和 `GARAGE_VAULT_KEY_ALIAS`。后续升级使用同一签名。仓库的 `android/signer.sha256` 记录公开证书指纹。保存用于升级的密钥时使用私密备份。
+   在 `android/` 执行 `npm ci`、`./gradlew assembleRelease`、`bash sign-release.sh`。TCL 版另运行 `./gradlew -PtvProfile=tcl-65a400-pro assembleRelease` 和 `bash sign-release.sh tcl-65a400-pro`。签名脚本从本机 `~/.config/garage-vault-tv/` 读取 `release.p12` 和 `store-password`；也支持 `GARAGE_VAULT_KEYSTORE`、`GARAGE_VAULT_PASSWORD_FILE` 和 `GARAGE_VAULT_KEY_ALIAS`。后续升级使用同一签名。仓库的 `android/signer.sha256` 记录公开证书指纹。保存用于升级的密钥时使用私密备份。
 
 2. 运行下面的命令。准备命令会生成 `dist/garage-vault-tv_X.Y.Z_all.ipk` 并更新 README。检查命令会重新构建，比较安装包内容和文档校验值。macOS 与 Linux 使用不同压缩器时，校验工具使用 `ar` 比对包内的原始内容。
 
@@ -41,9 +41,9 @@ README 顶部的三个校验值、双语安装命令和安装包下载链接由 
    ```
 
 3. 检查变更，将源码、测试、双语 README、正式 APK 和 IPK 一起提交到 `main`。若要清理 `dist/` 的上一版，先核对相应标签或 Release 已保存同一份旧包，再移除该已归档文件。
-4. 运行 `node tools/release.js publish /path/to/release-notes.md`。它将三个安装包的 SHA-256 写入 `vX.Y.Z` 附注标签，并用一次原子推送同步 `main` 和该标签。现有标签与本地提交、校验值都一致时可以重试。若 GitHub 已有新提交，先核对远端变更，保留已发布版本的标签及附件。
+4. 运行 `node tools/release.js publish /path/to/release-notes.md`。它将四个安装包的 SHA-256 写入 `vX.Y.Z` 附注标签，并用一次原子推送同步 `main` 和该标签。现有标签与本地提交、校验值都一致时可以重试。若 GitHub 已有新提交，先核对远端变更，保留已发布版本的标签及附件。
 
-   发布 PR 同时更新应用版本并提交 `releases/vX.Y.Z.md` 双语说明时，合并后自动建标签并发布三个附件。
+   发布 PR 同时更新应用版本并提交 `releases/vX.Y.Z.md` 双语说明时，合并后自动建标签并发布四个附件。
 
    使用 GitHub 连接或桌面客户端时，先把完整提交同步到远端 `main`，再在 **Verify and publish → Run workflow** 选择 `main`，填入精确的 `release_tag` 和双语 `notes`。工作流使用仓库自带的短期凭据建标签、发布和校验。已有标签会核对原始发布源码和 IPK。版本留空只做检查。远端创建标签后，用已授权的 Git 客户端取回该标签，例如 `git fetch origin tag vX.Y.Z`，核对本地与远端指向同一发布提交。两条路径都由本次执行上线的维护者跟进。
 5. 跟进本次 **Verify and publish** 任务。Actions 核对发布源码、安装包和 README，在草稿中上传附件，重新下载逐字节比对后发布到仓库。仓库当前发行版本应出现在 Releases 的 **Latest**。确认远端 `main` 包含发布提交、标签指向该提交、Release 附件名和 SHA-256 均匹配，再报告 GitHub 上线成功。[Actions](https://github.com/Johnhe1997/garage-vault-tv/actions/workflows/release.yml) · [Latest](https://github.com/Johnhe1997/garage-vault-tv/releases/latest)

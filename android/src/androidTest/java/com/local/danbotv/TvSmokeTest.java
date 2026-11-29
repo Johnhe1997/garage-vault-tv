@@ -84,6 +84,24 @@ public class TvSmokeTest {
         device.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         waitFor("document.querySelector('[data-tab=home]').hasAttribute('aria-current')");
     }
+    @Test public void selectsTheRenditionForTheInstalledProfile() throws Exception {
+        String profile = InstrumentationRegistry.getArguments().getString("tvProfile", "z7x");
+        int expectedHeight = "tcl-65a400-pro".equals(profile) ? 2160 : 1080;
+        try (InputStream fixture = device.getContext().getAssets().open("profile-check.js")) {
+            js(new Buffer().readFrom(fixture).readUtf8());
+        }
+        waitFor("window.testRenditionHeight === " + expectedHeight);
+    }
+
+    @Test public void playsUhdHlsOnTheTclProfile() throws Exception {
+        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(
+            InstrumentationRegistry.getArguments().getString("tvProfile")));
+        String url = JSONObject.quote(media.url("/tcl-uhd.m3u8").toString());
+        js("GarageVaultPlayer.open({title:'4K',urls:[" + url + "]})");
+        waitFor("GarageVaultPlayer.state().phase === 'playing' && document.querySelector('video').currentTime > 0.5"
+            + " && document.querySelector('video').videoWidth === 3840 && document.querySelector('video').videoHeight === 2160");
+    }
+
     @Test public void playMp4AndHls() throws Exception {
         for (String file : new String[]{"sample.mp4","sample.m3u8"}) {
             String url = JSONObject.quote(media.url("/" + file).toString());

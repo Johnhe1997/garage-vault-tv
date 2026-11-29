@@ -23,6 +23,6 @@ const catalog = require('../../service/catalog');
 window.GarageVaultPlatform = {
     catalog(method, params) {
         if (!Object.prototype.hasOwnProperty.call(catalog, method)) throw Error('没有这个方法。');
-        return catalog[method](method === 'streamQuality' ? {...params, profile: 'xgimi-z7x'} : params);
+        return catalog[method](method === 'streamQuality' ? {...params, profile: TV_PLAYBACK_PROFILE} : params);
     }
 };

@@ -3,6 +3,9 @@ plugins {
 }
 def appInfo = new groovy.json.JsonSlurper().parse(file('../app/appinfo.json'))
 def parts = appInfo.version.tokenize('.').collect { it.toInteger() }
+// Select playback for the panel even when the Android desktop renders at 1080p.
+def tvProfile = providers.gradleProperty('tvProfile').getOrElse('z7x')
+if (tvProfile == 'tcl-65a400-pro') layout.buildDirectory.set(file('build/tcl-65a400-pro'))
 android {
     namespace 'com.local.danbotv'
     compileSdk 35
@@ -14,6 +17,7 @@ android {
         versionCode parts[0] * 1000000 + parts[1] * 1000 + parts[2]
         versionName appInfo.version
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        testInstrumentationRunnerArguments tvProfile: tvProfile
     }
     buildFeatures { buildConfig true }
     buildTypes.release.vcsInfo.include = false
@@ -25,12 +29,13 @@ android {
     sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/web/res')
 }
 def webAssets = tasks.register('buildWebAssets', Exec) {
+    inputs.property 'tvProfile', tvProfile
     inputs.dir '../app'
     inputs.dir '../service'
     inputs.dir 'web'
     inputs.files 'package.json', 'package-lock.json'
     outputs.dir layout.buildDirectory.dir('generated/web')
-    commandLine 'node', 'web/build.cjs'
+    commandLine 'node', 'web/build.cjs', tvProfile
 }
 tasks.named('preBuild').configure { dependsOn webAssets }
 
