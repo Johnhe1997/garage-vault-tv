@@ -4,8 +4,7 @@ plugins {
 def appInfo = new groovy.json.JsonSlurper().parse(file('../app/appinfo.json'))
 def parts = appInfo.version.tokenize('.').collect { it.toInteger() }
 def tvProfile = providers.gradleProperty('tvProfile').getOrElse('z7x')
-def flavor = [z7x: 'z7x', 'tcl-65a400-pro': 'tcl', 'android-tv': 'universal',
-              'hisense-55v1kd-r': 'hisense'][tvProfile]
+def flavor = [z7x: 'z7x', 'android-tv': 'universal'][tvProfile]
 if (flavor == null) throw new GradleException("Unknown Android TV profile: ${tvProfile}")
 def useMedia3 = flavor != 'z7x'
 if (useMedia3) layout.buildDirectory.set(file("build/${tvProfile}"))

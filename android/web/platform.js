@@ -24,14 +24,31 @@ window.GarageVaultPlatform = {
     catalog(method, params) {
         if (!Object.prototype.hasOwnProperty.call(catalog, method)) throw Error('没有这个方法。');
         if (method === 'streamQuality') {
-            params = {...params, profile: TV_PLAYBACK_PROFILE};
-            if (TV_PLAYBACK_PROFILE === 'android-tv') params.displayHeight = window.AndroidTvMedia.displayHeight();
+            const profile = TV_PLAYBACK_PROFILE === 'xgimi-z7x' ? TV_PLAYBACK_PROFILE : window.AndroidTvMedia.playbackProfile();
+            params = {...params, profile};
+            if (profile === 'android-tv') params.displayHeight = window.AndroidTvMedia.displayHeight();
         }
         return catalog[method](params);
     }
 };
 
 if (TV_PLAYBACK_PROFILE !== 'xgimi-z7x') {
+    const media = window.AndroidTvMedia;
+    const models = [
+        {id: 'auto', name: '自动识别'},
+        {id: 'android-tv', name: '安卓电视通用'},
+        {id: 'hisense-55v1kd-r', name: '海信 Vidda R55'},
+        {id: 'tcl-65a400-pro', name: 'TCL 65A400 Pro'}
+    ];
+    window.GarageVaultPlatform.tvModel = {
+        options: models,
+        mode: () => media.profileMode(),
+        label() {
+            const model = models.find(option => option.id === media.playbackProfile());
+            return (media.profileMode() === 'auto' ? '自动 · ' : '') + model.name;
+        },
+        select: id => media.setProfileMode(id)
+    };
     require('./media3-player').attachPlayer(document.getElementById('video'), window.AndroidTvMedia);
     window.GarageVaultPlatform.mountDetailBanner = (page, back, hero) => {
         const ambient = document.getElementById('ambient');

@@ -25,7 +25,7 @@ For features and fixes, submit the source and relevant tests. Maintainers update
 | 遥控器导航、界面与播放 / Navigation, UI and playback | [app/](app/) |
 | 片库、搜索与选线 / Catalogs, search and stream selection | [service/](service/) |
 | 三星 Tizen 与 AVPlay / Samsung Tizen and AVPlay | [samsung/](samsung/) |
-| 通用、海信、TCL 和极米 Android 适配 / Universal, Hisense, TCL and XGIMI Android builds | [android/](android/) |
+| Android 通用版（内置海信和 TCL 配置）与极米版 / Universal Android build with Hisense and TCL profiles, and XGIMI build | [android/](android/) |
 
 **离线测试和桌面预览 / Offline tests and desktop preview**　使用 Node.js 24，在仓库根目录运行。打开 `http://127.0.0.1:8787`，用方向键、回车和 Esc 模拟遥控器。Run from the repository root with Node.js 24. Use the arrow keys, Enter and Esc in the preview. Check native playback and HDR on the target device.
 
@@ -44,14 +44,12 @@ npm --prefix samsung test
 node samsung/build.cjs "$build_dir"
 ```
 
-**Android**　需要 JDK 17、Android SDK 35、Build Tools 35.0.0，以及指向 SDK 的 `ANDROID_HOME`。Use JDK 17 and Android SDK 35 with Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory. 以下命令分别构建极米、TCL、海信和通用调试包。These commands build the Z7X, TCL, Hisense and universal debug APKs.
+**Android**　需要 JDK 17、Android SDK 35、Build Tools 35.0.0，以及指向 SDK 的 `ANDROID_HOME`。Use JDK 17 and Android SDK 35 with Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory. 以下命令分别构建极米和安卓电视通用调试包。These commands build the Z7X and universal Android TV debug APKs.
 
 ```sh
 cd android
 npm ci
 ./gradlew assembleDebug
-./gradlew -PtvProfile=tcl-65a400-pro assembleDebug
-./gradlew -PtvProfile=hisense-55v1kd-r assembleDebug
 ./gradlew -PtvProfile=android-tv assembleDebug
 ```
 

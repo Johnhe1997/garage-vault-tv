@@ -1,4 +1,4 @@
-// Exercise the catalog bundled into the APK, including its build-time panel preference.
+// Exercise the catalog bundled into the APK, including its active playback profile.
 (async () => {
     const realFetch = window.fetch;
     const master = 'https://example.org/profile-test/master.m3u8';

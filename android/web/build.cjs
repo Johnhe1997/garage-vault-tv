@@ -6,7 +6,7 @@ const esbuild = require('esbuild');
 const android = path.resolve(__dirname, '..');
 const app = path.join(android, '../app');
 const profile = process.argv[2] || 'z7x';
-const profiles = ['z7x', 'tcl-65a400-pro', 'android-tv', 'hisense-55v1kd-r'];
+const profiles = ['z7x', 'android-tv'];
 if (!profiles.includes(profile)) throw Error('Unknown Android TV profile: ' + profile);
 
 const generated = path.join(android, 'build', profile === 'z7x' ? '' : profile, 'generated/web');

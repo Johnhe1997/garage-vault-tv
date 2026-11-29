@@ -39,13 +39,15 @@ import org.json.JSONObject;
 @UnstableApi
 public final class TvActivity extends CatalogActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final TvPlaybackProfile detectedProfile = TvPlaybackProfile.detectDevice();
+    private static final String PROFILE_CHOICE = "playbackProfile";
     private PlayerView picture;
     private ExoPlayer player;
     private MediaSession mediaSession;
     private MediaItem item;
     private int generation, seekId;
     private long savedPosition, frameWaitStart;
-    private boolean awaitingFrame, retriedPicture, background, expectVideo, triedHls;
+    private boolean awaitingFrame, retriedPicture, background, expectVideo, triedHls, triedInRangeDecoder;
     private DecoderCounters previousDecoder;
     private int previousFrames;
 
@@ -65,7 +67,23 @@ public final class TvActivity extends CatalogActivity {
     }
 
     // The packaged document owns the bridge. All player operations run on the UI thread.
+    private TvPlaybackProfile playbackProfile() {
+        TvPlaybackProfile choice = TvPlaybackProfile.fromId(getPreferences(MODE_PRIVATE).getString(PROFILE_CHOICE, ""));
+        return choice == null ? detectedProfile : choice;
+    }
+
     private final class Controls {
+        @JavascriptInterface public String playbackProfile() { return TvActivity.this.playbackProfile().id; }
+
+        @JavascriptInterface public String profileMode() {
+            return getPreferences(MODE_PRIVATE).getString(PROFILE_CHOICE, "auto");
+        }
+
+        @JavascriptInterface public void setProfileMode(String id) {
+            if ("auto".equals(id)) getPreferences(MODE_PRIVATE).edit().remove(PROFILE_CHOICE).apply();
+            else if (TvPlaybackProfile.fromId(id) != null) getPreferences(MODE_PRIVATE).edit().putString(PROFILE_CHOICE, id).apply();
+        }
+
         @JavascriptInterface public int displayHeight() {
             Display.Mode mode = getWindowManager().getDefaultDisplay().getMode();
             return Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
@@ -91,6 +109,7 @@ public final class TvActivity extends CatalogActivity {
                 item = builder.build();
                 expectVideo = videoRequired;
                 triedHls = false;
+                triedInRangeDecoder = false;
                 if (!background) prepare();
             });
         }
@@ -121,9 +140,10 @@ public final class TvActivity extends CatalogActivity {
     private void prepare() {
         DefaultTrackSelector selector = new DefaultTrackSelector(this);
         DefaultTrackSelector.Parameters.Builder tracks = selector.buildUponParameters();
-        boolean hisenseR55 = "hisense".equals(BuildConfig.FLAVOR);
+        TvPlaybackProfile profile = playbackProfile();
+        boolean hisenseR55 = profile == TvPlaybackProfile.HISENSE_R55;
         // The R55 can expose a 1080p Android display mode on its 4K panel.
-        if ("tcl".equals(BuildConfig.FLAVOR) || hisenseR55) {
+        if (profile != TvPlaybackProfile.UNIVERSAL) {
             tracks.setViewportSize(3840, 2160, false).setMaxVideoSize(3840, 2160)
                 .setExceedVideoConstraintsIfNecessary(false);
         } else {
@@ -133,12 +153,12 @@ public final class TvActivity extends CatalogActivity {
             // Prefer a rendition that fits the active HDMI/panel mode. A single larger
             // rendition can still be scaled down if the decoder supports it.
             tracks.setViewportSize(width, height, false).setMaxVideoSize(width, height)
-                .setExceedVideoConstraintsIfNecessary(true);
+                .setExceedVideoConstraintsIfNecessary(!triedInRangeDecoder);
         }
         // Some Android codecs underreport their size/rate combinations. On R55 prefer a
         // supported track, then let Media3 try a decodable format inside the panel limit.
         // checkPicture() moves to the next source if that decoder cannot produce frames.
-        selector.setParameters(tracks.setExceedRendererCapabilitiesIfNecessary(hisenseR55));
+        selector.setParameters(tracks.setExceedRendererCapabilitiesIfNecessary(hisenseR55 || triedInRangeDecoder));
         ExoPlayer.Builder builder = new ExoPlayer.Builder(this, new TvRenderersFactory(this))
             .setTrackSelector(selector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this)
@@ -204,6 +224,19 @@ public final class TvActivity extends CatalogActivity {
         Tracks tracks = player.getCurrentTracks();
         if (tracks.isEmpty()) return true;
         if (!tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
+            // Some older decoders mark even wide 720p AVC as exceeding their limits.
+            // When only audio was selected, try video once, confined to the display size.
+            if (!triedInRangeDecoder && playbackProfile() == TvPlaybackProfile.UNIVERSAL
+                    && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO) && tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) {
+                triedInRangeDecoder = true;
+                DefaultTrackSelector selector = (DefaultTrackSelector) player.getTrackSelector();
+                player.stop();
+                selector.setParameters(selector.buildUponParameters().setExceedVideoConstraintsIfNecessary(false)
+                    .setExceedRendererCapabilitiesIfNecessary(true));
+                player.setMediaItem(item, savedPosition);
+                player.prepare();
+                return false;
+            }
             if (expectVideo || tracks.containsType(C.TRACK_TYPE_VIDEO)) { fail(); return false; }
             awaitingFrame = false;
             return true;

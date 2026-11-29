@@ -59,9 +59,7 @@ verify_asset() {
 }
 verify_asset "$ipk"
 verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_android-tv.apk"
-verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_hisense-55v1kd-r.apk"
 verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_z7x.apk"
-verify_asset "dist/garage-vault-tv_${RELEASE_TAG#v}_tcl-65a400-pro.apk"
 if [[ -f samsung/build.cjs ]]; then
     widget="garage-vault-tv_${RELEASE_TAG#v}_samsung-q60r_unsigned.wgt"
     expected=$(sed -nE 's/^v[0-9.]+ Samsung Q60R WGT \(unsigned\) · SHA-256 `([0-9a-f]{64})`$/\1/p' README.md)
