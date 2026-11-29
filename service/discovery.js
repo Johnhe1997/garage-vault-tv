@@ -143,4 +143,23 @@ async function discover(p) {
     const key=ranked ? v['榜单'] : section==='hot_gaia' ? 'hot-'+v.area : v.type;
     return slice(await deck(key),page,ranked);
 }
-module.exports={discoveryConfig,discover};
+let artworkCooldown=0;
+async function backdrop(p) {
+    const id=String(p.subject || '');
+    if(!/^[1-9]\d{0,13}$/.test(id) || Date.now()<artworkCooldown)return {url:''};
+    return cached('backdrop:'+id,86400000,async()=>{
+        const query='SELECT DISTINCT ?imdb WHERE { ?work wdt:P4529 "'+id+'"; wdt:P345 ?imdb. } LIMIT 2';
+        const url=new URL('https://query.wikidata.org/sparql');
+        url.searchParams.set('query',query);url.searchParams.set('format','json');
+        try {
+            const doc=await readDocument(url.href,true,0,Date.now()+4500);
+            const rows=JSON.parse(doc.body).results.bindings;
+            const imdb=rows.length===1 && rows[0].imdb?.value;
+            return {url:imdb && /^tt\d{7,10}$/.test(imdb) ? 'https://images.metahub.space/background/medium/'+imdb+'/img' : ''};
+        } catch(error) {
+            if(/HTTP 429\b/.test(error.message))artworkCooldown=Date.now()+60000;
+            return {url:''};
+        }
+    },result=>!!result.url);
+}
+module.exports={discoveryConfig,discover,backdrop};

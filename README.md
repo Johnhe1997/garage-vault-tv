@@ -1,11 +1,12 @@
 # 蛋蛋不语 TV · LG webOS 个人移植版
 
-版本 0.6.1。应用左上角显示「车房宝库」和 Rockstar Games 的 R★ 标志。应用 ID 为 `com.local.danbotv`，可直接覆盖升级，观看历史、收藏和各栏目的筛选条件都会保留。界面针对 LG 遥控器设计，视频交给电视的原生播放器。[首页标志原图](https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png)
+版本 0.7.0。应用左上角显示「车房宝库」和 Rockstar Games 的 R★ 标志。应用 ID 为 `com.local.danbotv`，可直接覆盖升级，观看历史、收藏和各栏目的筛选条件都会保留。界面针对 LG 遥控器设计，视频交给电视的原生播放器。[首页标志原图](https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png)
 
 ## 使用
 
 - 顶栏依次是首页、电影、剧集、综艺、片库、直播，右侧是搜索和「我的」。方向键移动焦点，确定键进入。在页面里按返回键先回到顶栏，在首页顶栏再按一次退出应用。
 - 首页上方轮换展示当日热门电影，「立即观看」直接开始播放。下方依次是继续观看、热门电影、热播剧集、口碑榜单等横排片单，每排末尾可以查看全部。没看完的节目在「继续观看」里带有进度条，选中即从上次的位置续播。
+- 首页焦点停在影片上时，背景显示该片的横版宣传图或剧照。快速翻过的影片会跳过取图。找不到横图时，使用同一部影片的海报，卡片始终保留完整竖图。
 - 电影、剧集、综艺各有热门、榜单和全部三个分页。选项少的条件直接排在页面上，例如排序、地区和榜单。类型、年代、平台等较长的条件收在右侧的「筛选」面板里，选好后按「查看结果」。每个分页分别记住上次的条件。
 - 片库汇集全部 15 个点播渠道，可按分类、题材、地区和年份组合筛选，右上角可以查看各渠道本次返回的收录量。搜索同时查询开放关键词搜索的渠道，并保留最近搜索。茅台仅开放目录浏览，其节目仍出现在片库中。
 - 海报墙没有翻页按钮，焦点接近末尾时自动读取后面的节目。条件较窄时可以选「继续检索」，个别渠道超时可以单独重试。
@@ -41,6 +42,8 @@
 
 ## 数据
 
+首页优先使用内置横图与片单提供的剧照。缺图时根据豆瓣条目编号查询 Wikidata，只在对应唯一 IMDb 编号时取图。《可能的爱》和《峡湾》使用相应编号的 MetaHub 横图，《DB》取自 FIRST 影展，两部《灵魂摆渡》取自爱奇艺的影片专辑。[Wikidata 豆瓣电影编号](https://www.wikidata.org/wiki/Property:P4529) · [《可能的爱》横图](https://images.metahub.space/background/medium/tt37803364/img) · [《峡湾》横图](https://images.metahub.space/background/medium/tt35410859/img) · [FIRST《DB》](https://www.firstfilm.org.cn/movies/film-library/db/) · [爱奇艺《公主之梦》](https://www.iq.com/album/灵魂摆渡-公主之梦-2026-hg4cee2dm0?lang=zh_cn) · [爱奇艺《天女之梦》](https://www.iq.com/album/灵魂摆渡-天女之梦-2026-lexbhlabt8?lang=zh_cn)
+
 栏目下的筛选名称、取值和排列顺序来自发布者配置里的 `csp_Douban` 扩展。热门片单与榜单保留公开归档的顺序、评分和更新日期。打开栏目时应用检查近期归档。安装包另附一份标有日期的片单，供资料源暂时断开时使用。[发布者配置](https://danboxingqiu.cn/config.json) · [豆瓣榜单数据归档](https://github.com/artmono/cinephile-douban)
 
 原有的「电影筛选」和「电视筛选」使用豆瓣公开片库。「全部片库」直接读取各点播渠道，优先按渠道原生分类翻页，再检查条目中的地区、年份和题材。缺少对应标签的节目可能仅在较宽的条件下出现。部分常用节目的海报内置于安装包。[豆瓣选电影](https://movie.douban.com/explore) · [豆瓣选剧集](https://movie.douban.com/tv/)
@@ -64,11 +67,11 @@
 在装有 LG webOS CLI 的电脑上安装。将 `myTV` 换成已通过 LG Developer Mode 配对的电视名。
 
 ```sh
-ares-install -d myTV dist/com.local.danbotv_0.6.1_all.ipk
+ares-install -d myTV dist/com.local.danbotv_0.7.0_all.ipk
 ares-launch -d myTV com.local.danbotv
 ```
 
-需要退回旧版时，安装 `dist/` 里的 `com.local.danbotv_0.5.0_all.ipk` 即可。
+需要退回上一版时，安装 `dist/` 里的 `com.local.danbotv_0.6.1_all.ipk` 即可。
 
 更新安装包内置片单时，可先用 `node tools/update-snapshot.js YYYY-MM-DD` 读取指定日期已发布的数据。日常使用和自动读取新片单均在电视上完成。
 

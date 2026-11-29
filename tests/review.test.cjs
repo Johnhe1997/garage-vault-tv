@@ -468,3 +468,57 @@ test('the in-player episode picker can reach the last episode from the first gro
     const final=get('panel-list').kids.at(-1);assert.equal(final.firstChild.textContent,'第1321集');final.onclick();
     assert.deepEqual(selected,[1320]);p.close();
 });
+
+function backdropHarness(lookup=async()=>({url:''})) {
+    const timers=new Map(),images=[];let seq=0;
+    const stage={dataset:{},replaceChildren(image){this.image=image;}};
+    class Image {
+        constructor() {images.push(this);this.naturalWidth=1280;this.naturalHeight=720;}
+        removeAttribute(){this.src='';}
+    }
+    const {window}=run('app/backdrop.js',{window:{},Image,
+        setTimeout:(fn,ms)=>{const id=++seq;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)});
+    function settle(){for(const [id,t] of [...timers])if(t.ms<=150){timers.delete(id);t.fn();}}
+    function feature(id,still) {
+        const img={src:'poster-'+id,complete:true,naturalWidth:400,naturalHeight:600,cloneNode(){return {src:this.src,removeAttribute(){}};}};
+        return {movie:{id,still},source:'douban',img};
+    }
+    return {bg:window.DanboBackdrop(stage,lookup),stage,images,settle,feature};
+}
+
+test('a late backdrop and a late poster cannot replace the newer focused film',async()=>{
+    const h=backdropHarness(),a=h.feature('36847425'),b=h.feature('37018308');
+    h.bg.select(a);h.settle();const arrivedLate=h.images[0].onload;
+    h.bg.select(b);h.settle();h.images[1].onload();await new Promise(setImmediate);
+    arrivedLate();h.bg.poster(a);
+    assert.equal(h.stage.dataset.work,'douban/37018308');assert.equal(h.stage.image.src,'backdrops/37018308.webp');
+    h.bg.clear();assert.equal(h.stage.image,undefined);
+});
+
+test('quickly passed titles start no image requests and missing stills keep the selected poster',async()=>{
+    const calls=[],h=backdropHarness(async id=>{calls.push(id);return {url:''};});
+    h.bg.select(h.feature('111','passed'));h.bg.select(h.feature('222','portrait'));h.settle();
+    assert.equal(h.images.length,1);assert.equal(h.images[0].src,'portrait');
+    h.images[0].naturalWidth=400;h.images[0].onload();await new Promise(setImmediate);
+    assert.deepEqual(calls,['222']);assert.equal(h.stage.image.src,'poster-222');assert.equal(h.stage.image.className,'poster-fallback');
+});
+
+test('leaving a page during an artwork lookup releases the screen and ignores its result',async()=>{
+    let finish;const h=backdropHarness(()=>new Promise(r=>finish=r));
+    h.bg.select(h.feature('777'));h.settle();h.bg.clear();finish({url:'old-result'});await new Promise(setImmediate);
+    assert.equal(h.images.length,0);assert.equal(h.stage.dataset.work,undefined);
+});
+
+test('archive artwork stays separate from portraits and matching requires one exact external ID',async()=>{
+    const {subject}=require('../service/discovery-data');
+    const item=subject({id:'777',title:'电影',pic:{large:'https://example.org/portrait.jpg'},photos:['','https://example.org/still.jpg']});
+    assert.equal(item.picture,'https://example.org/portrait.jpg');assert.equal(item.still,'https://example.org/still.jpg');
+    const net=require('../service/catalog-net');let ids=['tt1234567'],calls=0;
+    const d=service('discovery.js',{'./catalog-net':{...net,cached:(k,t,fn)=>fn(),readDocument:async address=>{
+        calls++;assert.match(new URL(address).searchParams.get('query'),/P4529 "777"/);
+        return {body:JSON.stringify({results:{bindings:ids.map(value=>({imdb:{value}}))}})};
+    }}});
+    assert.equal((await d.backdrop({subject:'bad'})).url,'');assert.equal(calls,0);
+    assert.equal((await d.backdrop({subject:'777'})).url,'https://images.metahub.space/background/medium/tt1234567/img');
+    ids.push('tt2345678');assert.equal((await d.backdrop({subject:'777'})).url,'');
+});

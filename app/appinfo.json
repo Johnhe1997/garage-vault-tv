@@ -1,7 +1,7 @@
 {
   "id": "com.local.danbotv",
   "title": "蛋蛋不语 TV",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "vendor": "DanboTV 个人 webOS 移植",
   "type": "web",
   "main": "index.html",

@@ -26,19 +26,18 @@ window.DanboPosterLoader=(()=>{
     if(score<=r.score+.025)return;
     r.score=score;r.good=ratio>=.49 && ratio<=.84 && image.naturalWidth>=150;
     r.img.src=url;r.frame.classList.add('ready');r.frame.classList.remove('missing');
-    if(r.onShow)r.onShow(image);
     // Fill visible margins behind the uncropped artwork with its own colours.
     const useMatte=Math.abs(Math.log(ratio/(2/3)))>.065;
     r.frame.classList.toggle('matted',useMatte);
     if(useMatte) {
       if(!r.matte) {
-        r.matte=document.createElement('canvas');r.matte.className='matte';r.matte.width=14;r.matte.height=21;
+        r.matte=document.createElement('canvas');r.matte.className='matte';r.matte.width=4;r.matte.height=6;
         r.matte.setAttribute('aria-hidden','true');r.frame.prepend(r.matte);
       }
       // Only the decorative matte uses a crop. The foreground always shows the full source.
-      const scale=Math.max(14/image.naturalWidth,21/image.naturalHeight);
+      const scale=Math.max(r.matte.width/image.naturalWidth,r.matte.height/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
-      const ctx=r.matte.getContext('2d');if(ctx)ctx.drawImage(image,(14-w)/2,(21-h)/2,w,h);
+      const ctx=r.matte.getContext('2d');if(ctx)ctx.drawImage(image,(r.matte.width-w)/2,(r.matte.height-h)/2,w,h);
     }
   }
   function advance(r) {
@@ -54,7 +53,7 @@ window.DanboPosterLoader=(()=>{
     while(loading<6 && images.length) {
       const {r,url}=images.shift();if(r.dead)continue;
       loading++;
-      const image=new Image();
+      const image=new Image();image.decoding='async';
       const timer=setTimeout(()=>finish(false),9000);
       function finish(ok) {
         image.onload=image.onerror=null;clearTimeout(timer);r.cancel=null;r.queued=false;loading--;
@@ -80,10 +79,10 @@ window.DanboPosterLoader=(()=>{
       }).catch(()=>{}).finally(()=>{searching--;r.looking=false;advance(r);pumpLookups();});
     }
   }
-  function attach(frame,img,movie,source,discovery,api,onShow) {
+  function attach(frame,img,movie,source,discovery,api) {
     const key=JSON.stringify([source,discovery ? movie.id : movie.subject || movie.id,movie.title,movie.year,movie.family]);
     const cached=memo.get(key);
-    const r={frame,img,movie,source,discovery,api,onShow,key,next:cached?cached.next:1,remoteUrl:cached?.url,
+    const r={frame,img,movie,source,discovery,api,key,next:cached?cached.next:1,remoteUrl:cached?.url,
       visible:false,tried:new Set(),score:-Infinity};
     mounted.set(frame,r);observer.observe(frame);
   }
@@ -96,6 +95,6 @@ window.DanboPosterLoader=(()=>{
     for(let i=lookups.length-1;i>=0;i--)if(lookups[i].dead)lookups.splice(i,1);
     for(const r of disposed)if(r.cancel)r.cancel();
   }
-  function refresh(frame) {const r=mounted.get(frame);if(r)advance(r);}
+  function refresh(frame) {const r=mounted.get(frame);if(r)advance(r);return !!r && !r.good;}
   return {attach,release,refresh};
 })();

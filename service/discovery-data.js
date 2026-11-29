@@ -29,7 +29,8 @@ function subject(row) {
     const year=String(row.year || subtitle[0] || '').match(/(?:18|19|20)\d{2}/);
     const pic=row.pic && (row.pic.large || row.pic.normal) || (row.covers || [])[0] || row.cover;
     const image=publicHttp(typeof pic==='string' ? pic : '');
-    return {id,title,picture:image,year:year ? year[0] : '',rating:rating>0 && rating<=10 ? rating.toFixed(1) : '',
+    const still=Array.isArray(row.photos) ? row.photos.map(url=>publicHttp(url)).find(Boolean) : '';
+    return {id,title,picture:image,...(still?{still}:{}),year:year ? year[0] : '',rating:rating>0 && rating<=10 ? rating.toFixed(1) : '',
         kind:cleanText(subtitle[2] || (row.genres || []).join(' '),70),area:cleanText(subtitle[1],70)};
 }
 function parseArchive(json) {
