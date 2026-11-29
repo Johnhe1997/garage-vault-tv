@@ -1,6 +1,6 @@
 # 车房宝库 TV 版 · Garage Vault TV
 
-车房宝库让你用电视遥控器找片、看直播，也能接着上次的进度看完一部电影。Android TV 和 Google TV 可安装通用 APK。另有 LG webOS、三星 Q60R、TCL 65A400 Pro 和极米 Z7X 专用安装包。
+车房宝库让你用电视遥控器找片、看直播，也能接着上次的进度看完一部电影。Android TV 和 Google TV 可安装通用 APK。另有 LG webOS、三星 Q60R、海信 Vidda R55、TCL 65A400 Pro 和极米 Z7X 专用安装包。
 
 Garage Vault TV is a Simplified Chinese app for browsing films, series and live channels with a TV remote. The universal APK runs on Android TV and Google TV. Model-specific builds are also available. Favorites and watch progress are saved on the device.
 
@@ -13,21 +13,24 @@ Garage Vault TV is a Simplified Chinese app for browsing films, series and live 
 | Android TV / Google TV · Android 9+ | [安卓电视通用 APK / Universal APK][android-apk] | **模拟器 / Emulator** · Android 9 / Android TV 14 · 验证 MP4、自适应 HLS 和遥控器跳转，4K 输出实际解码 3840 × 2160。Verified MP4, adaptive HLS up to 2160p and remote seeking. |
 | LG webOS · OLED48C2PCA (C2) | [LG IPK][ipk] | **真机 / Hardware** · Blender《Charge》以 3840 × 1608 播放，续播后切换到 1720 × 720。Playback resumed and continued across the quality switch. |
 | Samsung Q60R 55″ · QA55Q60RAJXXZ (Tizen 5.0) | [Samsung WGT][wgt] | **真机 / Hardware** · AVPlay 实播 720p HLS、720p MP4、3840 × 2160 H.264 MP4，验证续播、暂停和快进。Resume, pause and seek worked on all three clips. |
+| 海信 / Hisense Vidda R55 · 55V1KD-R（国行 Android） | [海信 R55 APK / Hisense APK][hisense-apk] | **模拟器 / Emulator** · 1080p 桌面解码 3840 × 2160 HLS，验证遥控器跳转、720p 回退和覆盖升级。Verified 4K decoding, remote seeks, 720p fallback and in-place upgrade. [测试记录 / Results](releases/v0.12.0.md) |
 | TCL 65A400 Pro · Google TV | [TCL APK][tcl-apk] | **模拟器 / Emulator** · Android TV 14，屏幕取样核对 MP4 和 3840 × 2160 HLS 的快进、快退画面。Screen captures verified the picture after seeking. Physical TV, HDR and Dolby Vision await testing. |
 | 极米 / XGIMI Z7X · GMUI | [Z7X APK][apk] | **模拟器 / Emulator** · Android 9 / WebView 66，HLS 和 MP4 均可续播、暂停。GMUI installation, the physical remote and A/V output await hardware testing. |
 
 <details>
 <summary>安装包校验值 / SHA-256 checksums</summary>
 
-v0.11.0 Android TV APK · SHA-256 `776bc26881fcc1a25a3480b3ba556169f59956caeb82909933dd62e2fc637867`
+v0.12.0 Android TV APK · SHA-256 `9e1e9263f2e113e348b8d6256c484f9cd7daceb86be28813014284da68bc2c42`
 
-v0.11.0 TCL 65A400 Pro APK · SHA-256 `72723bf5d6b3b6cb8d8f22aa43bc186a2b74e33c842eb0a697fef76794ec580a`
+v0.12.0 Hisense 55V1KD-R APK · SHA-256 `b20397f9a79cfbab6f2908156f25fc5168507d63c81cf7ea0c68a10387593213`
 
-v0.11.0 Z7X APK · SHA-256 `997eaddf1d25e2522c24b4909f3cb88a925a8e9932250fcf99d8ffa062a44cc8`
+v0.12.0 TCL 65A400 Pro APK · SHA-256 `826571bd1da3c787174ddf3d724008fee81f964f9860e8b855551ca35cd8a071`
 
-v0.11.0 IPK · SHA-256 `8d2b1b7aaf35af8c3d2b33554233fe2d678c44cbf9a6efc8feea32be2f6c3d00`
+v0.12.0 Z7X APK · SHA-256 `337d63c9ab2f7d1dd06954a2ba3206f0bc897f0881562ce318ddf8c67d65bfbb`
 
-v0.11.0 Samsung Q60R WGT (unsigned) · SHA-256 `e823f86fd51984040af445834aaea74358723e35a8148b225f0251b6c3f3f70c`
+v0.12.0 IPK · SHA-256 `a5b417f8b57de8434bf561181ba4f0be5156c4b5576766cb977e8edafcc50e25`
+
+v0.12.0 Samsung Q60R WGT (unsigned) · SHA-256 `23d4a06e60000a4881a223d31ddeed63bfb0def265c2bf87cad7fecb545cfa13`
 
 </details>
 
@@ -40,6 +43,8 @@ v0.11.0 Samsung Q60R WGT (unsigned) · SHA-256 `e823f86fd51984040af445834aaea743
 - 三星 Q60R 的「自适应优先」会先尝试有多档码率的兼容 HLS，让 AVPlay 从低码率起播。只有固定线路可用时，默认优先选 1080p 及以下。遇到持续停顿，有更低码率的同版片源时会保留进度换线。详情页仍可手选 4K，直播时可用遥控器的频道加减键换台。如果频道迟迟没有起播，应用会尝试同一频道的备用地址。[Q60R 真机记录](releases/v0.10.2.md)
 - 播放时按确定键暂停或继续，按左右键快退或快进 10 秒，长按可加到 30 或 60 秒。按返回键先收起控制栏，再退出播放。长剧每 48 集分一组，可选音轨和字幕取决于片源。下一集开始前有 8 秒可取消的倒计时。
 
+海信 Vidda R55（55V1KD-R）是 4K 电视。同型号一台国行 Android 11 设备向应用报告的显示模式为 1920 × 1080。海信专用版在选片和播放时按 4K 面板处理，把完整的 HLS 主清单交给 Media3，按解码器和带宽选择视频轨道。播放器的媒体缓冲目标设为 32 MiB，为片库和系统解码器留出内存。[海信产品页][hisense-r55] · [同型号设备诊断][hisense-report]
+
 TCL 65A400 Pro 的遥控器可用方向环、确定和返回操作。播放时，左右键合并连续跳转，到可解码的邻近关键帧恢复画面。播放点播影片时，如果一条线路只有音轨，应用会尝试下一条可用线路。详情页的横图随片名滚动，竖版海报保留原比例，文字和按钮留出电视安全边距。[TCL A400 Pro 操作手册，第 6 页][tcl-manual] · [Google TV 播放指南][tv-playback] · [电视布局指南][tv-layout]
 
 ### 安装到电视
@@ -47,7 +52,7 @@ TCL 65A400 Pro 的遥控器可用方向环、确定和返回操作。播放时�
 **LG webOS**　将电脑和电视接入同一网络。在电视的 Developer Mode 应用启用开发者模式，重启后打开 **Key Server**，再用 LG webOS CLI 配对。下载 IPK，在下载目录运行下列命令，把 `myTV` 换成配对时设置的电视名。安装后从 LG 主页打开「车房宝库」。开发者会话到期前可在电视上选择 **EXTEND** 续期。[LG 配对与续期指南][devmode]
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.11.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.12.0_all.ipk
 ```
 
 **三星 Q60R**　将电脑和电视接入同一局域网。在电视 **Apps** 页输入 **12345**，开启 **Developer Mode**，填写电脑的局域网 IPv4 地址并重启。用 Tizen 开发工具连接电视，通过 Samsung Certificate Extension 创建 TV 作者证书和 Public 分发证书，并将电视的 DUID 加入分发证书。在 Device Manager 选择 **Permit to install applications**。[连接电视][samsung-device] · [创建证书][samsung-cert]
@@ -55,24 +60,27 @@ ares-install -d myTV ./garage-vault-tv_0.11.0_all.ipk
 下载表中未签名的 WGT。在下载目录执行以下命令，将 `MySamsungTV` 换成证书配置名，将 `TV_NAME` 换成 `sdb devices` 列出的电视名。[三星 CLI 指南][samsung-cli]
 
 ```sh
-unzip garage-vault-tv_0.11.0_samsung-q60r_unsigned.wgt -d q60r-widget
+unzip garage-vault-tv_0.12.0_samsung-q60r_unsigned.wgt -d q60r-widget
 mkdir -p q60r-signed
 tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
 tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
 tizen run -p GarageVlt1.GarageVault -t TV_NAME
 ```
 
-**Android TV、Google TV 和安卓电视盒子**　一般机型选择「安卓电视通用 APK」，TCL 65A400 Pro 和极米 Z7X 也可选择对应的专用包。三款 APK 均要求 Android 9（API 28）或更高版本，片库使用系统 WebView。将 APK 复制到 U 盘，在设备的文件管理器中打开并确认安装。USB 安装入口取决于固件。电脑已获设备的 ADB 调试授权时，可在下载目录运行对应的一条命令。同一签名覆盖升级会保留收藏和观看进度。[Android 安装指南][adb]
+**Android TV、Google TV 和安卓电视盒子**　一般机型选择「安卓电视通用 APK」，国行 Android 版海信 Vidda R55（55V1KD-R）、TCL 65A400 Pro 和极米 Z7X 可选择对应的专用包。四款 APK 均要求 Android 9（API 28）或更高版本，片库使用系统 WebView。将 APK 复制到 U 盘，在设备的文件管理器中打开并确认安装。USB 安装入口取决于固件。电脑已获设备的 ADB 调试授权时，可在下载目录运行对应的一条命令。同一签名覆盖升级会保留收藏和观看进度。[Android 安装指南][adb]
 
 ```sh
 # Android TV / Google TV
-adb install -r ./garage-vault-tv_0.11.0_android-tv.apk
+adb install -r ./garage-vault-tv_0.12.0_android-tv.apk
+
+# Hisense Vidda R55 (55V1KD-R)
+adb install -r ./garage-vault-tv_0.12.0_hisense-55v1kd-r.apk
 
 # TCL 65A400 Pro
-adb install -r ./garage-vault-tv_0.11.0_tcl-65a400-pro.apk
+adb install -r ./garage-vault-tv_0.12.0_tcl-65a400-pro.apk
 
 # 极米 Z7X
-adb install -r ./garage-vault-tv_0.11.0_z7x.apk
+adb install -r ./garage-vault-tv_0.12.0_z7x.apk
 ```
 
 通用版已在 Android 9 和 Android TV 14 模拟器播放 MP4 和 HLS，并验证覆盖升级保留收藏。[通用版测试记录](releases/v0.11.0.md)
@@ -94,6 +102,8 @@ adb install -r ./garage-vault-tv_0.11.0_z7x.apk
 - On the Samsung Q60R, **自适应优先** (Prefer adaptive playback) gives AVPlay a compatible multirate HLS playlist and starts at a low bitrate. For fixed streams the TV prefers renditions up to 1080p. If playback stalls and a lower-bitrate copy of the same edition is available, the app switches while preserving your position. You can select 4K on the title page and use the channel rocker to change live channels. When a channel stalls at startup, the player tries another address for that channel. [Q60R hardware results](releases/v0.10.2.md)
 - Press OK to pause or play. Left and right seek in 10-second steps, increasing to 30 or 60 seconds when held. Back closes the controls, then exits playback. The episode picker groups long series in sets of 48. Audio and subtitle choices depend on the stream. You can cancel the eight-second countdown before the next episode.
 
+The Hisense Vidda R55 (55V1KD-R) has a 4K panel. One mainland Chinese unit running Android 11 reported a 1920 × 1080 display mode to apps. The R55 APK ranks streams for the 4K panel and gives Media3 the full HLS master so it can adapt to decoder support and bandwidth. Its media buffer target is 32 MiB to leave memory for the catalog and the system decoder. [Hisense product listing][hisense-r55] · [Device diagnostics][hisense-report]
+
 On the TCL 65A400 Pro, use the directional pad, OK and Back. During playback, repeated left or right presses commit one seek near a decodable keyframe. An on-demand line with only an audio track gives way to the next available line. Each title’s landscape backdrop scrolls with its banner. Portrait artwork keeps its proportions and controls stay inside the TV safe area. [TCL A400 Pro operation manual, p. 6][tcl-manual] · [Google TV playback][tv-playback] · [TV layout][tv-layout]
 
 ### Install on your TV
@@ -101,7 +111,7 @@ On the TCL 65A400 Pro, use the directional pad, OK and Back. During playback, re
 **LG webOS.** Connect the computer and TV to the same network. Enable Developer Mode on the TV, restart, turn on **Key Server** and pair the TV with the LG webOS CLI. Download the IPK and run the command below from the download directory, replacing `myTV` with your paired TV name. Open **Garage Vault** on LG Home. Use **EXTEND** in the TV’s Developer Mode app before the session expires. [LG pairing and session guide][devmode]
 
 ```sh
-ares-install -d myTV ./garage-vault-tv_0.11.0_all.ipk
+ares-install -d myTV ./garage-vault-tv_0.12.0_all.ipk
 ```
 
 **Samsung Q60R.** Connect the computer and TV to the same LAN. In **Apps** on the TV, enter **12345**, enable **Developer Mode**, enter the computer’s LAN IPv4 address and restart. Connect with the Tizen development tools. Use Samsung Certificate Extension to create a TV author certificate and a Public distributor certificate for the TV’s DUID. In Device Manager, select **Permit to install applications**. [Connect a TV][samsung-device] · [Create certificates][samsung-cert]
@@ -109,24 +119,27 @@ ares-install -d myTV ./garage-vault-tv_0.11.0_all.ipk
 Download the unsigned WGT from the table above. In the download directory, replace `MySamsungTV` with your certificate profile and `TV_NAME` with the target listed by `sdb devices`. [Samsung CLI guide][samsung-cli]
 
 ```sh
-unzip garage-vault-tv_0.11.0_samsung-q60r_unsigned.wgt -d q60r-widget
+unzip garage-vault-tv_0.12.0_samsung-q60r_unsigned.wgt -d q60r-widget
 mkdir -p q60r-signed
 tizen package -t wgt -s MySamsungTV -o q60r-signed -- q60r-widget
 tizen install -n "$(basename "$(find q60r-signed -name '*.wgt' -print -quit)")" -t TV_NAME -- q60r-signed
 tizen run -p GarageVlt1.GarageVault -t TV_NAME
 ```
 
-**Android TV, Google TV and Android TV boxes.** Choose the universal APK for general use. The TCL 65A400 Pro and XGIMI Z7X also have model-specific packages. All three APKs require Android 9 (API 28) or later and use the system WebView for the catalog. Copy the APK to a USB drive and open it in the device’s file manager to install. The USB installation menu varies by firmware. If the device has authorized your computer for ADB, run its command below from the download directory. An upgrade signed with the same key preserves favorites and watch progress. [Android installation guide][adb]
+**Android TV, Google TV and Android TV boxes.** Choose the universal APK for general use. The mainland Android edition of the Hisense Vidda R55 (55V1KD-R), the TCL 65A400 Pro and the XGIMI Z7X have model-specific packages. All four APKs require Android 9 (API 28) or later and use the system WebView for the catalog. Copy the APK to a USB drive and open it in the device’s file manager to install. The USB installation menu varies by firmware. If the device has authorized your computer for ADB, run its command below from the download directory. An upgrade signed with the same key preserves favorites and watch progress. [Android installation guide][adb]
 
 ```sh
 # Android TV / Google TV
-adb install -r ./garage-vault-tv_0.11.0_android-tv.apk
+adb install -r ./garage-vault-tv_0.12.0_android-tv.apk
+
+# Hisense Vidda R55 (55V1KD-R)
+adb install -r ./garage-vault-tv_0.12.0_hisense-55v1kd-r.apk
 
 # TCL 65A400 Pro
-adb install -r ./garage-vault-tv_0.11.0_tcl-65a400-pro.apk
+adb install -r ./garage-vault-tv_0.12.0_tcl-65a400-pro.apk
 
 # XGIMI Z7X
-adb install -r ./garage-vault-tv_0.11.0_z7x.apk
+adb install -r ./garage-vault-tv_0.12.0_z7x.apk
 ```
 
 The universal APK played MP4 and HLS on Android 9 and Android TV 14 emulators. An in-place upgrade retained a saved favorite. [Universal APK test notes](releases/v0.11.0.md)
@@ -143,7 +156,7 @@ Fixes, device ports, hardware test reports and documentation improvements are we
 
 | 中文用途 | How the source is used | 来源 / Source |
 | --- | --- | --- |
-| 安卓电视通用版和 TCL 版使用 AndroidX Media3 ExoPlayer、HLS 和 SurfaceView。 | The universal and TCL APKs use Media3, include its license and render video on a native surface. | [AndroidX Media3][media3] · [SurfaceView][tv-surface] |
+| 安卓电视通用版、海信和 TCL 版使用 AndroidX Media3 ExoPlayer、HLS 和 SurfaceView。 | The universal, Hisense and TCL APKs use Media3, include its license and render video on a native surface. | [AndroidX Media3][media3] · [SurfaceView][tv-surface] |
 | Android 版的目录请求与旧版 WebView 兼容。 | The Android builds use OkHttp for catalog requests and core-js for older WebViews. | [OkHttp](https://square.github.io/okhttp/) · [core-js](https://github.com/zloirock/core-js) |
 | Android 版为功能设计提供参考。本项目为 webOS 实现电视界面、目录服务及播放控制。 | The Android project informed the feature design. This repository implements the webOS interface, catalog service and playback controls. | [Android 源码 / Upstream at `41b6481`][upstream] |
 | 豆瓣筛选项来自发布者配置中的 `csp_Douban`。片单使用豆瓣条目与带日期的榜单归档，包内附有备用快照。 | Filter names and values come from the publisher’s `csp_Douban` configuration. Douban supplies title metadata. The rankings archive supplies dated lists, also bundled as a fallback. | [发布者配置 / Publisher configuration][publisher] · [豆瓣电影 / Douban Film][douban-film] · [豆瓣剧集 / Douban TV][douban-tv] · [artmono/cinephile-douban][charts] |
@@ -160,11 +173,14 @@ Fixes, device ports, hardware test reports and documentation improvements are we
 
 The project code is licensed under the GNU Affero General Public License v3. Films, metadata, artwork and trademarks are subject to their respective rights holders’ terms. [LICENSE](LICENSE)
 
-[android-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.11.0/garage-vault-tv_0.11.0_android-tv.apk
-[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.11.0/garage-vault-tv_0.11.0_z7x.apk
-[tcl-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.11.0/garage-vault-tv_0.11.0_tcl-65a400-pro.apk
+[android-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.12.0/garage-vault-tv_0.12.0_android-tv.apk
+[apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.12.0/garage-vault-tv_0.12.0_z7x.apk
+[hisense-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.12.0/garage-vault-tv_0.12.0_hisense-55v1kd-r.apk
+[hisense-r55]: https://mall.hisense.com/items/5919
+[hisense-report]: https://github.com/pengchujin/aerial-tv/issues/670
+[tcl-apk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.12.0/garage-vault-tv_0.12.0_tcl-65a400-pro.apk
 [adb]: https://developer.android.com/tools/adb#move
-[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.11.0/garage-vault-tv_0.11.0_all.ipk
+[ipk]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.12.0/garage-vault-tv_0.12.0_all.ipk
 [releases]: https://github.com/Johnhe1997/garage-vault-tv/releases
 [sources]: service/sources.json
 [devmode]: https://webostv.developer.lge.com/develop/getting-started/developer-mode-app
@@ -188,7 +204,7 @@ The project code is licensed under the GNU Affero General Public License v3. Fil
 [sherlock]: https://commons.wikimedia.org/wiki/File:Sherlock_jr_poster.jpg
 [ghy]: https://ghyculturemedia.com/%e3%80%8a%e7%81%b5%e9%ad%82%e6%91%86%e6%b8%a1%e3%80%8b%e6%b5%ae%e7%94%9f%e6%a2%a6%e7%b3%bb%e5%88%97%e7%ac%ac%e4%b8%89%e9%83%a8%e4%bb%8a%e6%97%a5%e4%b8%8a%e7%ba%bf-%e9%95%bf%e4%bf%a1/?lang=cn
 [rockstar]: https://media-rockstargames-com.akamaized.net/favicons/rockstar/favicon-180x180.png
-[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.11.0/garage-vault-tv_0.11.0_samsung-q60r_unsigned.wgt
+[wgt]: https://github.com/Johnhe1997/garage-vault-tv/releases/download/v0.12.0/garage-vault-tv_0.12.0_samsung-q60r_unsigned.wgt
 [samsung-device]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html
 [samsung-cert]: https://developer.samsung.com/smarttv/develop/tools/additional-tools/vscode/creating-certificates.html
 [samsung-cli]: https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/command-line-interface.html

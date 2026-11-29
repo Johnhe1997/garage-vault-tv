@@ -45,11 +45,16 @@ test('prepare, verify and retry a release against a local bare origin', t => {
     write(tclApk, 'test TCL package');
     const universal = 'dist/garage-vault-tv_1.2.3_android-tv.apk';
     write(universal, 'test universal package');
+    const hisense = 'dist/garage-vault-tv_1.2.3_hisense-55v1kd-r.apk';
+    write(hisense, 'test Hisense package');
     ok('prepare');
     const artifact = 'dist/garage-vault-tv_1.2.3_all.ipk';
     const bytes = fs.readFileSync(path.join(work,artifact));
     const digest = createHash('sha256').update(bytes).digest('hex');
     const docs = read('README.md');
+    write(hisense, 'changed Hisense package');
+    assert.notEqual(run('check-readme').status, 0);
+    write(hisense, 'test Hisense package');
     write(universal, 'changed universal package');
     assert.notEqual(run('check-readme').status, 0);
     write(universal, 'test universal package');

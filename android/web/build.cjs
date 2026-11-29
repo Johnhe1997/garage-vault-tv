@@ -6,8 +6,8 @@ const esbuild = require('esbuild');
 const android = path.resolve(__dirname, '..');
 const app = path.join(android, '../app');
 const profile = process.argv[2] || 'z7x';
-const profiles = {z7x: 'xgimi-z7x', 'tcl-65a400-pro': 'tcl-65a400-pro', 'android-tv': 'android-tv'};
-if (!Object.hasOwn(profiles, profile)) throw Error('Unknown Android TV profile: ' + profile);
+const profiles = ['z7x', 'tcl-65a400-pro', 'android-tv', 'hisense-55v1kd-r'];
+if (!profiles.includes(profile)) throw Error('Unknown Android TV profile: ' + profile);
 
 const generated = path.join(android, 'build', profile === 'z7x' ? '' : profile, 'generated/web');
 const assets = path.join(generated, 'assets');
@@ -32,7 +32,7 @@ async function build() {
     await esbuild.build({
         stdin: { contents: entries.map(file => 'require(' + JSON.stringify(file) + ');').join('\n'), resolveDir: android },
         outfile: path.join(assets, 'tv.js'), bundle: true, target: 'chrome66', legalComments: 'eof',
-        define: {TV_PLAYBACK_PROFILE: JSON.stringify(profiles[profile])},
+        define: {TV_PLAYBACK_PROFILE: JSON.stringify(profile === 'z7x' ? 'xgimi-z7x' : profile)},
         plugins: [{
             name: 'android-catalog',
             setup(build) {

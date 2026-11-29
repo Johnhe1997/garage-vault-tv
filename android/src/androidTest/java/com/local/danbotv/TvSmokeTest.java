@@ -36,6 +36,10 @@ public class TvSmokeTest {
         return InstrumentationRegistry.getArguments().getString("tvProfile", "z7x");
     }
 
+    private boolean hasUhdPanel() {
+        return "tcl-65a400-pro".equals(profile()) || "hisense-55v1kd-r".equals(profile());
+    }
+
     @Before public void launch() throws Exception {
         media.setDispatcher(new Dispatcher() {
             @Override public MockResponse dispatch(RecordedRequest request) {
@@ -149,7 +153,7 @@ public class TvSmokeTest {
     }
     @Test public void selectsTheRenditionForTheInstalledProfile() throws Exception {
         int expectedHeight = 1080;
-        if ("tcl-65a400-pro".equals(profile())) expectedHeight = 2160;
+        if (hasUhdPanel()) expectedHeight = 2160;
         if ("android-tv".equals(profile())) {
             android.view.Display.Mode mode = activity.getWindowManager().getDefaultDisplay().getMode();
             int height = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
@@ -163,12 +167,25 @@ public class TvSmokeTest {
         assertEquals("true", js("window.testRenditionUrl.endsWith('" + expectedFile + "')"));
     }
 
-    @Test public void playsUhdHlsOnTheTclProfile() throws Exception {
-        org.junit.Assume.assumeTrue("tcl-65a400-pro".equals(profile()));
+    @Test public void playsUhdHlsOnUhdPanels() throws Exception {
+        org.junit.Assume.assumeTrue(hasUhdPanel());
         String url = JSONObject.quote(media.url("/tcl-uhd.m3u8").toString());
         js("GarageVaultPlayer.open({title:'4K',urls:[" + url + "]})");
         waitFor("GarageVaultPlayer.state().phase === 'playing' && document.getElementById('video').currentTime > 0.5"
             + " && document.getElementById('video').videoWidth === 3840 && document.getElementById('video').videoHeight === 2160");
+    }
+
+    @Test public void skipsRenditionsWiderThanTheUhdPanel() throws Exception {
+        org.junit.Assume.assumeTrue(hasUhdPanel());
+        String url = JSONObject.quote(media.url("/panel-limit.m3u8").toString());
+        js("GarageVaultPlayer.open({title:'HD',urls:[" + url + "]})");
+        waitFor("GarageVaultPlayer.state().phase === 'playing' && document.getElementById('video').videoWidth === 1280");
+        expectColor(Color.RED, 1);
+        // The 4096-wide URL is a sentinel. Even a failed request would violate the panel limit.
+        RecordedRequest request;
+        while ((request = media.takeRequest(100, TimeUnit.MILLISECONDS)) != null) {
+            assertNotEquals("The player requested the over-limit rendition", "/outside-panel.m3u8", request.getPath());
+        }
     }
 
     // Check pixels from the composited TV screen. A running audio clock or decoder size alone
@@ -195,7 +212,8 @@ public class TvSmokeTest {
     @Test public void visibleFramesAfterRemoteSeeks() throws Exception {
         org.junit.Assume.assumeFalse("z7x".equals(profile()));
         boolean universal = "android-tv".equals(profile());
-        for (String file : new String[]{"seek.mp4", universal ? "adaptive.m3u8" : "seek-4k.m3u8"}) {
+        boolean useAdaptiveMaster = universal || "hisense-55v1kd-r".equals(profile());
+        for (String file : new String[]{"seek.mp4", useAdaptiveMaster ? "adaptive.m3u8" : "seek-4k.m3u8"}) {
             String url = JSONObject.quote(media.url("/" + file).toString());
             js("GarageVaultPlayer.open({title:'Seek test',urls:[" + url + "],start:2})");
             waitFor("GarageVaultPlayer.state().phase === 'playing'");
@@ -217,7 +235,8 @@ public class TvSmokeTest {
             if (file.equals("seek-4k.m3u8")) assertEquals("3840", js("document.getElementById('video').videoWidth"));
             if (file.equals("adaptive.m3u8")) {
                 String decodedWidth = js("document.getElementById('video').videoWidth");
-                if (Integer.parseInt(js("AndroidTvMedia.displayHeight()")) < 2160) assertEquals("1280", decodedWidth);
+                if (universal && Integer.parseInt(js("AndroidTvMedia.displayHeight()")) < 2160) assertEquals("1280", decodedWidth);
+                assertTrue("Unexpected adaptive rendition: " + decodedWidth, "1280".equals(decodedWidth) || "3840".equals(decodedWidth));
                 String expected = InstrumentationRegistry.getArguments().getString("expectedAdaptiveWidth");
                 if (expected != null) assertEquals(expected, decodedWidth);
             }
