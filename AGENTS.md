@@ -14,6 +14,7 @@
 ## 开发与验证
 
 - `app/` 是 LG webOS 前端。遥控器导航和首页在 `app/app.js`，原生播放控制在 `app/player.js`。中英文应用名分别定义在 `app/appinfo.json` 和 `app/resources/en/appinfo.json`，页眉与页面标题也要对应。
+- 三星 Q60R（Tizen 5.0）使用 `samsung/` 的 AVPlay、网络适配器和 Chromium 63 构建。发布前运行 `npm --prefix samsung ci` 和 `npm --prefix samsung test`。WGT 与 LG 包使用同一版本号，在线发布未签名 WGT，每台电视的三星签名配置、DUID 和已签名包保存在本机。
 - `service/` 是随应用安装的 JavaScript 目录服务。片源配置在 `service/sources.json`，榜单备用数据由 `tools/update-snapshot.js` 维护。新增渠道、海报或宣传图时记录具体来源及用途。
 - 在仓库根目录运行 `node --test tests/*.test.cjs`。用 `node tools/preview.js` 预览界面。涉及遥控器焦点、原生解码、续播或桌面图标的改动，优先在已配对的 LG C2 上验证相应操作，记录实际观察到的型号、行为及未验证的范围。
 - 完成变更后检查 `git status --short --branch` 与 `git diff --check`，只提交本次任务的文件。配对码、SSH 密钥、令牌和个人观看数据留在本机。
@@ -26,7 +27,7 @@ README 顶部的版本与 SHA-256、两处 `ares-install` 命令和 `[ipk]` 下�
 
 ## 正式上线
 
-1. 在 `app/appinfo.json` 和 `service/package.json` 填入同一个新的 `X.Y.Z`。更新双语功能说明，准备一份 UTF-8 发布说明，写清用户可见变化、适配范围及实际验证情况，中英文各一段。
+1. 在 `app/appinfo.json`、`service/package.json` 和 `samsung/config.xml` 填入同一个新的 `X.Y.Z`。更新双语功能说明，准备一份 UTF-8 发布说明，写清用户可见变化、适配范围及实际验证情况，中英文各一段。
 2. 运行下面的命令。准备命令会生成 `dist/garage-vault-tv_X.Y.Z_all.ipk` 并更新 README。检查命令会重新构建，比较安装包内容和文档校验值。macOS 与 Linux 使用不同压缩器时，校验工具使用 `ar` 比对包内的原始内容。
 
    ```sh

@@ -1,0 +1,22 @@
+/* Chromium 63 supports grid-gap but has no flex gap, inset, or display:contents. */
+#ambient, #backdrop, #backdrop img, #ambient::after, .art .matte { top:0; right:0; bottom:0; left:0; }
+#backdrop img.poster-fallback { left:22%; }
+.grid { grid-gap:2.1rem var(--gap); }
+.hero { grid-gap:4rem; }
+.detail-hero { grid-gap:4.5rem; }
+.credits { grid-gap:.15rem .9rem; }
+#choices, .episode-list { grid-gap:.7rem; }
+.channel-grid { grid-gap:.9rem; }
+#panel-list.tiles { grid-gap:.5rem; }
+.row > .card + .card { margin-left:var(--gap); }
+.brand img, .channel b, .osd-top > button { margin-right:.7rem; }
+#nav > button + button, .segmented > button + button { margin-left:.25rem; }
+.top-tools > button + button, .dots > i + i { margin-left:.4rem; }
+button > .icon + .label, button > small, .section > h2 small { margin-left:.5rem; }
+.strip > button + button, .facets .group > button + button { margin-left:.6rem; }
+.facet-options > button, .suggest .wrap > button, .actions > *, #player-actions > button { margin:0 .65rem .5rem 0; }
+.facet-actions > button + button, .up-next-actions > button + button { margin-left:.8rem; }
+.query-form > button, .toolbar > .segmented + *, #player-timeline > * + * { margin-left:1rem; }
+.toolbar .note { margin-left:auto; }
+#panel-list:not(.tiles) > button + button, #player-status { margin-top:.5rem; }
+#video[type="application/avplayer"] { display:block; width:100%; height:100%; }

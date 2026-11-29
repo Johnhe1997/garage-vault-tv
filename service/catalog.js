@@ -186,7 +186,7 @@ async function detail(p) {
 
 async function streamQuality(p) {
     const data=await detail({source:p.source,id:p.id});
-    return quality.summarize(data,cleanText(p.episode,70));
+    return quality.summarize(data,cleanText(p.episode,70),p.profile==='samsung-q60r' ? p.profile : '');
 }
 
 

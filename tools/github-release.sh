@@ -39,15 +39,27 @@ if [[ "$mode" == verify && "$draft" == true ]]; then
 fi
 jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and (.prerelease == false)' "$tmp/release.json" >/dev/null
 
-asset_id=$(jq -r --arg name "$file" '.assets[] | select(.name == $name) | .id' "$tmp/release.json")
-if [[ -z "$asset_id" && "$mode" == publish ]]; then
-    gh release upload "$RELEASE_TAG" "$ipk"
-    asset_id=$(gh api "$release/assets" | jq -r --arg name "$file" '.[] | select(.name == $name) | .id')
+verify_asset() {
+    local artifact=$1 asset_name asset_id
+    asset_name=$(basename "$artifact")
+    asset_id=$(gh api "$release/assets" | jq -r --arg name "$asset_name" '.[] | select(.name == $name) | .id')
+    if [[ -z "$asset_id" && "$mode" == publish ]]; then
+        gh release upload "$RELEASE_TAG" "$artifact"
+        asset_id=$(gh api "$release/assets" | jq -r --arg name "$asset_name" '.[] | select(.name == $name) | .id')
+    fi
+    [[ -n "$asset_id" ]] || { echo "Release is missing $asset_name" >&2; exit 1; }
+    gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$asset_id" > "$tmp/download"
+    cmp "$artifact" "$tmp/download"
+    sha256sum "$artifact"
+}
+verify_asset "$ipk"
+if [[ -f samsung/build.cjs ]]; then
+    node samsung/build.cjs "$tmp"
+    widget="garage-vault-tv_${RELEASE_TAG#v}_samsung-q60r_unsigned.wgt"
+    expected=$(sed -nE 's/^v[0-9.]+ Samsung Q60R WGT \(unsigned\) · SHA-256 `([0-9a-f]{64})`$/\1/p' README.md)
+    echo "$expected  $tmp/$widget" | sha256sum --check
+    verify_asset "$tmp/$widget"
 fi
-[[ -n "$asset_id" ]] || { echo "Release is missing $file" >&2; exit 1; }
-gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$asset_id" > "$tmp/download.ipk"
-cmp "$ipk" "$tmp/download.ipk"
-sha256sum "$tmp/download.ipk"
 
 if [[ "$mode" == publish ]]; then
     main_version=$(gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/app/appinfo.json?ref=main" | jq -er .version)
