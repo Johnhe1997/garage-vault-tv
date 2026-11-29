@@ -23,6 +23,7 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -120,7 +121,9 @@ public final class TvActivity extends CatalogActivity {
     private void prepare() {
         DefaultTrackSelector selector = new DefaultTrackSelector(this);
         DefaultTrackSelector.Parameters.Builder tracks = selector.buildUponParameters();
-        if ("tcl".equals(BuildConfig.FLAVOR)) {
+        boolean hisenseR55 = "hisense".equals(BuildConfig.FLAVOR);
+        // The R55 can expose a 1080p Android display mode on its 4K panel.
+        if ("tcl".equals(BuildConfig.FLAVOR) || hisenseR55) {
             tracks.setViewportSize(3840, 2160, false).setMaxVideoSize(3840, 2160)
                 .setExceedVideoConstraintsIfNecessary(false);
         } else {
@@ -132,13 +135,20 @@ public final class TvActivity extends CatalogActivity {
             tracks.setViewportSize(width, height, false).setMaxVideoSize(width, height)
                 .setExceedVideoConstraintsIfNecessary(true);
         }
-        selector.setParameters(tracks.setExceedRendererCapabilitiesIfNecessary(false));
-        player = new ExoPlayer.Builder(this, new TvRenderersFactory(this))
+        // Some Android codecs underreport their size/rate combinations. On R55 prefer a
+        // supported track, then let Media3 try a decodable format inside the panel limit.
+        // checkPicture() moves to the next source if that decoder cannot produce frames.
+        selector.setParameters(tracks.setExceedRendererCapabilitiesIfNecessary(hisenseR55));
+        ExoPlayer.Builder builder = new ExoPlayer.Builder(this, new TvRenderersFactory(this))
             .setTrackSelector(selector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this)
                 .setDataSourceFactory(new DefaultHttpDataSource.Factory().setUserAgent("GarageVaultTV/" + BuildConfig.VERSION_NAME)))
-            .setAudioAttributes(AudioAttributes.DEFAULT, true)
-            .build();
+            .setAudioAttributes(AudioAttributes.DEFAULT, true);
+        if (hisenseR55) {
+            // Leave room for the catalog WebView and decoder on the R55's 32-bit firmware.
+            builder.setLoadControl(new DefaultLoadControl.Builder().setTargetBufferBytes(32 * 1024 * 1024).build());
+        }
+        player = builder.build();
         ExoPlayer active = player;
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC);
         picture.setVisibility(View.VISIBLE);

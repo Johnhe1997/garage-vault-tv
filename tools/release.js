@@ -18,6 +18,7 @@ const relative = 'dist/' + name;
 const artifact = path.join(root, relative);
 const androidPackages = [
     {key: 'android', profile: 'android-tv', title: 'Android TV APK', link: 'android-apk'},
+    {key: 'hisense', profile: 'hisense-55v1kd-r', title: 'Hisense 55V1KD-R APK', link: 'hisense-apk'},
     {key: 'tcl', profile: 'tcl-65a400-pro', title: 'TCL 65A400 Pro APK', link: 'tcl-apk'},
     {key: 'apk', profile: 'z7x', title: 'Z7X APK', link: 'apk'}
 ].map(pkg => {

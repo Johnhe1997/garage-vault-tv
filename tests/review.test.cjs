@@ -653,3 +653,18 @@ test('universal Android TV ranks sources for the active display and preserves ev
     assert.equal(master(manifest, url, 'android-tv', 480).spec.height, 720);
     assert.equal(specification({width:3840,height:2160,fps:60,codecs:'avc1'}, 'android-tv', 2160).unsupported, false);
 });
+
+test('Vidda R55 keeps the adaptive master for its 4K panel even on a 1080p desktop', () => {
+    const {master, specification} = require('../service/quality');
+    const profile = 'hisense-55v1kd-r';
+    const body = ['#EXTM3U',
+        '#EXT-X-STREAM-INF:BANDWIDTH=20000000,RESOLUTION=7680x4320', '8k.m3u8',
+        '#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=3840x2160,FRAME-RATE=60,CODECS="avc1.640034"', '4k.m3u8',
+        '#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080', 'hd.m3u8'].join('\n');
+    const stream = master(body, 'https://example.org/master.m3u8', profile, 1080);
+    assert.equal(stream.spec.height, 2160);
+    assert.equal(stream.adaptive, true);
+    assert.equal(stream.url, '');
+    assert.equal(specification({width:4096, height:2160}, profile).unsupported, true);
+    assert.equal(specification({width:3840, height:1608}, profile).unsupported, false);
+});

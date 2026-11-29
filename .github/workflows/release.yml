@@ -52,6 +52,23 @@ jobs:
           ./gradlew --no-daemon assembleRelease assembleAndroidTest
           ./gradlew --no-daemon -PtvProfile=tcl-65a400-pro assembleRelease assembleAndroidTest
           ./gradlew --no-daemon -PtvProfile=android-tv assembleRelease assembleAndroidTest
+          ./gradlew --no-daemon -PtvProfile=hisense-55v1kd-r assembleRelease assembleAndroidTest
+      - name: Allow the runner to use KVM for the 32-bit TV emulator
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Run Hisense offline playback tests on 32-bit Android TV 11
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          ram-size: 1856M
+          working-directory: android
+          script: |
+            test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = x86
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell wm density 320
+            ./gradlew --no-daemon -PtvProfile=hisense-55v1kd-r -Pandroid.testInstrumentationRunnerArguments.notClass=com.local.danbotv.TvSmokeTest#favoriteSurvivesUpgrade,com.local.danbotv.TvSmokeTest#playsAnOnlineBlenderFilm connectedDebugAndroidTest
       - name: Check source changes since the published version
         id: source
         if: github.ref_type != 'tag' && inputs.release_tag == ''
@@ -74,6 +91,7 @@ jobs:
           python3 android/verify-apk.py android/build/outputs/apk/z7x/release/GarageVaultTV-z7x-release-unsigned.apk "dist/garage-vault-tv_${version}_z7x.apk"
           python3 android/verify-apk.py android/build/tcl-65a400-pro/outputs/apk/tcl/release/GarageVaultTV-tcl-release-unsigned.apk "dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
           python3 android/verify-apk.py android/build/android-tv/outputs/apk/universal/release/GarageVaultTV-universal-release-unsigned.apk "dist/garage-vault-tv_${version}_android-tv.apk"
+          python3 android/verify-apk.py android/build/hisense-55v1kd-r/outputs/apk/hisense/release/GarageVaultTV-hisense-release-unsigned.apk "dist/garage-vault-tv_${version}_hisense-55v1kd-r.apk"
           node tools/release.js check
       - name: Check the requested release on main
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
@@ -152,7 +170,7 @@ jobs:
           fi
           node tools/release.js tag "$RUNNER_TEMP/release-notes.md"
           git -c credential.helper='!gh auth git-credential' push origin "refs/tags/$TAG:refs/tags/$TAG"
-      - name: Publish the checked packages and verify all five downloads
+      - name: Publish the checked packages and verify every download
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

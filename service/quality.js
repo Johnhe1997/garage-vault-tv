@@ -26,8 +26,9 @@ function specification(raw={},profile,displayHeight=0) {
     const avc=/\bavc[13]\b/i.test(codecs),sixty=hdr==='杜比视界' || /\b(?:av01|vp09|vp9)\b/i.test(codecs);
     const q60r=profile==='samsung-q60r';
     const maxFps=q60r ? (avc && width>3840 ? 30 : 60) : avc ? (width>1920 || height>1080?30:60) : sixty ? 60 : 120;
-    // The universal APK lets Media3 query the installed decoders for each track.
-    const unsupported=profile!=='android-tv' && (q60r && /\b(?:av01|dvh1|dvhe|dva1|dvav|dts[cehl])\b/i.test(codecs) || width>4096 || height>2160 || fps>maxFps+.1 || /\b(?:vvc1|vvi1|theora)\b/i.test(codecs));
+    // The R55 has a 4K panel. Leave codec and frame-rate decisions to Media3 on each firmware.
+    const unsupported=profile==='hisense-55v1kd-r' ? width>3840 || height>2160 :
+        profile!=='android-tv' && (q60r && /\b(?:av01|dvh1|dvhe|dva1|dvav|dts[cehl])\b/i.test(codecs) || width>4096 || height>2160 || fps>maxFps+.1 || /\b(?:vvc1|vvi1|theora)\b/i.test(codecs));
     // Scope films can have fewer than 2160 picture lines in a full-width 4K frame.
     const resolution=Math.max(height,Math.min(2160,Math.round(width*9/16)));
     const channels=number(raw.channels,32),atmos=!!raw.atmos;
@@ -86,7 +87,7 @@ function master(body,base,profile,displayHeight) {
             bitrate:Number(a['AVERAGE-BANDWIDTH']) || a.BANDWIDTH,codecs:a.CODECS,range:a['VIDEO-RANGE']},profile,displayHeight);
         if(q.unsupported){allCompatible=false;continue;}
         if(q.bitrate)videoRates.add(q.bitrate);
-        const adaptive=profile==='tcl-65a400-pro' || profile==='android-tv' || dependent || !!(a.AUDIO || a.VIDEO || a.SUBTITLES || a['CLOSED-CAPTIONS'] && a['CLOSED-CAPTIONS']!=='NONE' || line.includes('{$'));
+        const adaptive=profile==='tcl-65a400-pro' || profile==='hisense-55v1kd-r' || profile==='android-tv' || dependent || !!(a.AUDIO || a.VIDEO || a.SUBTITLES || a['CLOSED-CAPTIONS'] && a['CLOSED-CAPTIONS']!=='NONE' || line.includes('{$'));
         if(!best || q.rank>best.spec.rank)best={spec:q,url:adaptive?'':uri,adaptive};
     }
     // AVPlay can reduce bandwidth only when it receives the master playlist.
