@@ -62,23 +62,32 @@ function master(body,base,profile) {
             const group=groups.get(a['GROUP-ID']) || [];group.push(a);groups.set(a['GROUP-ID'],group);
         }
     }
-    let spec=null,variantCount=0,best=null;
+    const videoRates=new Set();
+    let spec=null,variantCount=0,best=null,allCompatible=true;
     for(const line of lines) {
         if(line.startsWith('#EXT-X-STREAM-INF:')) {spec=attributes(line.slice(18));continue;}
         if(!spec || !line || line[0]==='#')continue;
         const a=spec;spec=null;
-        const uri=publicHttp(line,base);if(!uri)continue;
+        const uri=publicHttp(line,base);
+        if(!uri){allCompatible=false;continue;}
         variantCount++;
         const size=/^(\d+)x(\d+)$/i.exec(a.RESOLUTION || '');
-        if(!size && a.CODECS && !/(?:avc[13]|hvc1|hev1|dvh[1e]|dvhe|av01|vp0?[89]|mp4v|vvc1|vvi1)/i.test(a.CODECS))continue;
+        if(!size && a.CODECS && !/(?:avc[13]|hvc1|hev1|dvh[1e]|dvhe|av01|vp0?[89]|mp4v|vvc1|vvi1)/i.test(a.CODECS)) {
+            allCompatible=false;continue;
+        }
         const audio=groups.get(a.AUDIO) || [],primary=audio.find(r=>r.DEFAULT==='YES') || (audio.length===1?audio[0]:null);
         const channels=(primary?.CHANNELS || '').split('/');
         const q=specification({width:size?.[1],height:size?.[2],fps:a['FRAME-RATE'],channels:channels[0],atmos:channels.includes('JOC'),
             bitrate:Number(a['AVERAGE-BANDWIDTH']) || a.BANDWIDTH,codecs:a.CODECS,range:a['VIDEO-RANGE']},profile);
-        if(q.unsupported)continue;
+        if(q.unsupported){allCompatible=false;continue;}
+        if(q.bitrate)videoRates.add(q.bitrate);
         const adaptive=profile==='tcl-65a400-pro' || dependent || !!(a.AUDIO || a.VIDEO || a.SUBTITLES || a['CLOSED-CAPTIONS'] && a['CLOSED-CAPTIONS']!=='NONE' || line.includes('{$'));
         if(!best || q.rank>best.spec.rank)best={spec:q,url:adaptive?'':uri,adaptive};
     }
+    // AVPlay can reduce bandwidth only when it receives the master playlist.
+    // Keep a compatible child when another rendition exceeds this TV's decoder.
+    if(best && profile==='samsung-q60r' && allCompatible && videoRates.size>1)
+        return {spec:best.spec,url:'',adaptive:true,adaptiveBitrate:true};
     if(best)return best;
     if(variantCount || lines.some(l=>l.startsWith('#EXT-X-I-FRAME-STREAM-INF:')))return {unsupported:true};
     const init=lines.find(l=>l.startsWith('#EXT-X-MAP:'));
@@ -175,13 +184,23 @@ async function summarize(data,wanted,profile) {
                     item.spec=specification({height:hint.height,width:hint.width,fps:p.spec.fps || hint.fps,bitrate:p.spec.bitrate},profile);
                 } else {item.spec=p.spec;item.marked=false;}
                 item.adaptive=!!p.adaptive;
+                item.adaptiveBitrate=!!p.adaptiveBitrate;
                 if(p.url && p.url!==item.url){item.master=item.url;item.url=p.url;}
             }
         }
     }
     await Promise.all([worker(),worker()]);
+    function lineRank(item) {
+        const status=item.spec.unsupported?'0':item.failed?'1':'2';
+        let preference='';
+        if(profile==='samsung-q60r') {
+            const fixedHD=item.spec.height>0 && item.spec.height<=1080;
+            preference=item.adaptiveBitrate?'2':fixedHD?'1':'0';
+        }
+        return status+preference+item.spec.rank.slice(1);
+    }
     return {items:items.map(i=>({track:i.track,episode:i.episode,label:i.label,name:i.name,edition:i.edition,
-        url:i.url,master:i.master || '',rank:(i.spec.unsupported?'0':i.failed?'1':'2')+i.spec.rank.slice(1),
+        url:i.url,master:i.master || '',rank:lineRank(i),
         quality:i.spec.label,width:i.spec.width,height:i.spec.height,bitrate:i.spec.bitrate || 0,
         marked:!!i.marked,adaptive:!!i.adaptive,unsupported:!!i.spec.unsupported,failed:!!i.failed}))};
 }

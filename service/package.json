@@ -1,5 +1,5 @@
 {
   "name": "com.local.danbotv.catalog",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "main": "service.js"
 }

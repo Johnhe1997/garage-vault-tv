@@ -5,6 +5,8 @@
   const main=$('main'), picker=$('picker'), sheet=$('filter-sheet');
   const player=window.GarageVaultPlayer, Library=window.GarageVaultLibrary, Posters=window.GarageVaultPosterLoader;
   const discoverySource='douban', episodesPerPage=48;
+  const adaptivePlayback=!!window.GarageVaultPlatform?.adaptivePlayback;
+  const autoQualityLabel=adaptivePlayback ? '自适应优先' : '画质优先';
 
   // Each destination in the top bar. Film, series and variety pages share the same three views.
   const groups={
@@ -1013,13 +1015,13 @@
       b.setAttribute('aria-pressed',String(key===view.active));
     }
     for(const [key,b] of view.nodes)if(!view.choices.has(key)) {b.remove();view.nodes.delete(key);}
-    const autoText=view.manual ? '恢复画质优先' : '画质优先 · 已开启';
+    const autoText=view.manual ? '恢复'+autoQualityLabel : autoQualityLabel+' · 已开启';
     if(view.auto.lastChild.textContent!==autoText)view.auto.lastChild.textContent=autoText;
     view.auto.classList.toggle('on',!view.manual);
     const left=registry.sites.length-view.checked.size, failed=view.failed.size;
     const active=activeLine(view), origin=view.playSource ? label(registry.sites,view.playSource) : '';
     const mode=view.starting ? '正在选择播放线路…' : view.manual ? '已手动选择'+(origin ? ' '+origin : '') : !view.choices.size ? '' : !settled ? '正在比较各片源的画质…' :
-      active?.quality && !active.failed && !active.unsupported ? '已按画质优先选用 '+origin+(active.adaptive ? ' · 自适应' : '')+(active.marked ? ' · 画质为片源标注' : '') : '已选用 '+origin+' · 规格未确认';
+      active?.quality && !active.failed && !active.unsupported ? '已按'+autoQualityLabel+'选用 '+origin+(active.adaptive ? ' · 自适应' : '')+(active.marked ? ' · 画质为片源标注' : '') : '已选用 '+origin+' · 规格未确认';
     view.status.textContent=[view.playError || mode,view.choices.size ? '找到 '+counts.size+' 个片源' : left ? '正在匹配片源…' : '暂未找到可播放的片源',
       left && view.choices.size ? '还有 '+left+' 个待查询' : '',failed ? failed+' 个暂未响应' : ''].filter(Boolean).join(' · ');
     view.retry.hidden=!failed || left>0;
@@ -1105,7 +1107,7 @@
     view.providers=el('section','section');view.providers.dataset.reveal='';view.providers.hidden=true;
     view.list=el('div','strip h-scroll');view.list.setAttribute('data-enter','');view.nodes=new Map();
     view.auto=button('',()=>{view.manual='';view.playError='';view.starting=null;refreshQuality(view);},'auto-quality','provider');
-    view.auto.append(el('strong','','自动'),el('small','','画质优先'));
+    view.auto.append(el('strong','','自动'),el('small','',autoQualityLabel));
     view.list.append(view.auto);
     view.retry=button('重试未响应的片源',()=>{
       const failed=registry.sites.filter(s=>view.failed.has(s.id));
@@ -1190,6 +1192,7 @@
     const entries=track.episodes, later=following(entries,ep);
     const jump=i=>startPlayback(view,group,i,0,'episode-'+i,true);
     player.open({title:movie.title+(entries.length>1 ? ' · '+first.label : ''),source:label(registry.sites,first.source),
+      reduceBitrateOnStall:adaptivePlayback && view.manual!=='track',
       sources:options.map(l=>label(registry.sites,l.source)),lines:options.map(l=>l.name+(l.spare ? ' · 备用清单' : '')),
       qualities:options.map(l=>l.quality && !l.failed ? (l.adaptive?'自适应上限 ':'')+l.quality:''),urls:options.map(l=>l.url),start,
       // The stream's own figures let the television open an adaptive ladder at its best rung.

@@ -16,6 +16,7 @@ const {attachAVPlay} = require('./avplay');
 const tv = window.tizen;
 
 window.GarageVaultPlatform = {
+    adaptivePlayback: true,
     catalog(method, params) {
         if (!Object.prototype.hasOwnProperty.call(catalog, method)) throw Error('没有这个方法。');
         return catalog[method](method === 'streamQuality' ? {...params, profile: 'samsung-q60r'} : params);
@@ -27,7 +28,7 @@ window.GarageVaultPlatform = {
 };
 
 if (tv && tv.tvinputdevice) {
-    const mediaKeys = ['MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaRewind', 'MediaFastForward'];
+    const mediaKeys = ['MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaRewind', 'MediaFastForward', 'ChannelUp', 'ChannelDown'];
     for (const key of mediaKeys) {
         try { tv.tvinputdevice.registerKey(key); } catch (_) { /* Remote models expose different keys. */ }
     }
