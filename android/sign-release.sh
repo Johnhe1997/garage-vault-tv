@@ -11,9 +11,7 @@ tools="$ANDROID_HOME/build-tools/35.0.0"
 profile=${1:-z7x}
 case "$profile" in
     z7x) build=android/build; flavor=z7x ;;
-    tcl-65a400-pro) build=android/build/tcl-65a400-pro; flavor=tcl ;;
     android-tv) build=android/build/android-tv; flavor=universal ;;
-    hisense-55v1kd-r) build=android/build/hisense-55v1kd-r; flavor=hisense ;;
     *) echo "Unknown Android TV profile: $profile" >&2; exit 2 ;;
 esac
 out="dist/garage-vault-tv_${version}_${profile}.apk"

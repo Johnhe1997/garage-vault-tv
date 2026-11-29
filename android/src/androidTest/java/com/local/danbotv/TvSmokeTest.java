@@ -2,7 +2,9 @@ package com.local.danbotv;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.os.Build;
 import android.graphics.Color;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +18,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.net.HttpURLConnection;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -32,7 +37,35 @@ public class TvSmokeTest {
     private Activity activity;
     private WebView web;
 
+    private final Map<Field, Object> realBuild = new LinkedHashMap<>();
+
+    // Only the instrumented app process sees these firmware fields. The shipped APK
+    // still reads android.os.Build on its normal startup path, even under test.
+    private void emulateIdentity() throws Exception {
+        String identity = InstrumentationRegistry.getArguments().getString("tvIdentity", "");
+        if (identity.isEmpty()) return;
+        String[] fields = {"MANUFACTURER", "BRAND", "MODEL", "PRODUCT", "DEVICE", "BOARD", "HARDWARE"};
+        String[] values;
+        switch (identity) {
+            case "r55-firmware":
+                values = new String[]{"Hisense", "Hisense", "VIDAA_TV", "VIDAA_TV", "MT9603", "V1KR_WIFI6", "mt9952"};
+                break;
+            case "tcl-model":
+                values = new String[]{"TCL", "TCL", "65A400 Pro", "smart_tv", "smart_tv", "unknown", "unknown"};
+                break;
+            default: throw new IllegalArgumentException("Unknown test identity " + identity);
+        }
+        for (int i = 0; i < fields.length; i++) {
+            Field field = Build.class.getField(fields[i]);
+            field.setAccessible(true);
+            realBuild.put(field, field.get(null));
+            field.set(null, values[i]);
+        }
+    }
+
     private String profile() {
+        String expected = InstrumentationRegistry.getArguments().getString("expectedProfile");
+        if (expected != null) return expected;
         return InstrumentationRegistry.getArguments().getString("tvProfile", "z7x");
     }
 
@@ -67,11 +100,22 @@ public class TvSmokeTest {
             }
         });
         media.start();
-        android.content.pm.PackageManager packages = device.getTargetContext().getPackageManager();
+        emulateIdentity();
+        openCatalog();
+    }
+
+    private void openCatalog() throws Exception {
+        PackageManager packages = device.getTargetContext().getPackageManager();
         String appId = device.getTargetContext().getPackageName();
         assertNotNull("Standard launcher entry", packages.getLaunchIntentForPackage(appId));
         Intent intent = packages.getLeanbackLaunchIntentForPackage(appId);
         assertNotNull("TV launcher entry", intent);
+        for (String category : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER}) {
+            Intent query = new Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(appId);
+            assertEquals("One launcher tile per launcher", 1, packages.queryIntentActivities(query, 0).size());
+        }
+        assertNotNull(packages.getApplicationIcon(appId));
+        assertNotNull(packages.getApplicationBanner(appId));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         activity = device.startActivitySync(intent);
         device.runOnMainSync(() -> web = findWeb(activity.findViewById(android.R.id.content)));
@@ -90,6 +134,7 @@ public class TvSmokeTest {
     }
     @After public void shutdown() throws Exception {
         if (activity != null) device.runOnMainSync(activity::finish);
+        for (Map.Entry<Field, Object> entry : realBuild.entrySet()) entry.getKey().set(null, entry.getValue());
         media.shutdown();
     }
     private String js(String expression) throws Exception {
@@ -153,6 +198,7 @@ public class TvSmokeTest {
     }
     @Test public void selectsTheRenditionForTheInstalledProfile() throws Exception {
         int expectedHeight = 1080;
+        if (!"z7x".equals(profile())) assertEquals(JSONObject.quote(profile()), js("AndroidTvMedia.playbackProfile()"));
         if (hasUhdPanel()) expectedHeight = 2160;
         if ("android-tv".equals(profile())) {
             android.view.Display.Mode mode = activity.getWindowManager().getDefaultDisplay().getMode();
@@ -165,6 +211,35 @@ public class TvSmokeTest {
         waitFor("window.testRenditionHeight === " + expectedHeight);
         String expectedFile = "z7x".equals(profile()) ? "hd.m3u8" : "master.m3u8";
         assertEquals("true", js("window.testRenditionUrl.endsWith('" + expectedFile + "')"));
+    }
+
+    @Test public void modelChoiceSurvivesRelaunchAndReturnsToAutomatic() throws Exception {
+        org.junit.Assume.assumeFalse("z7x".equals(profile()));
+        String originalMode = js("AndroidTvMedia.profileMode()");
+        try {
+            String button = "document.querySelector('[data-key=playback-model]')";
+            js("document.querySelector('[data-tab=mine]').focus()");
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            waitFor("!!" + button);
+            js(button + ".focus()");
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            waitFor("!document.getElementById('picker').hidden");
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            waitFor("AndroidTvMedia.profileMode() === 'hisense-55v1kd-r' && " + button + ".textContent.includes('海信')");
+            device.runOnMainSync(activity::finish);
+            openCatalog();
+            assertEquals("\"hisense-55v1kd-r\"", js("AndroidTvMedia.playbackProfile()"));
+            js("document.querySelector('[data-tab=mine]').click()");
+            waitFor("!!" + button);
+            js(button + ".click();document.querySelector('#choices button').focus()");
+            device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+            waitFor("AndroidTvMedia.profileMode() === 'auto'");
+            assertEquals(JSONObject.quote(profile()), js("AndroidTvMedia.playbackProfile()"));
+        } finally {
+            js("AndroidTvMedia.setProfileMode(" + originalMode + ")");
+        }
     }
 
     @Test public void playsUhdHlsOnUhdPanels() throws Exception {
@@ -242,6 +317,16 @@ public class TvSmokeTest {
             }
             js("GarageVaultPlayer.close()");
         }
+    }
+
+    @Test public void playsWide720pMovieWithItsPicture() throws Exception {
+        org.junit.Assume.assumeFalse("z7x".equals(profile()));
+        android.view.Display.Mode mode = activity.getWindowManager().getDefaultDisplay().getMode();
+        org.junit.Assume.assumeTrue(hasUhdPanel() || Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight()) >= 1720);
+        String url = JSONObject.quote(media.url("/wide-720.mp4").toString());
+        js("GarageVaultPlayer.open({title:'Wide 720p',urls:[" + url + "]})");
+        waitFor("GarageVaultPlayer.state().phase === 'playing' && document.getElementById('video').videoWidth === 1720");
+        expectColor(Color.RED, 1);
     }
 
     // Both MP4 dimension fields report 853 x 480. The H.264 sequence header specifies 854 x 480.

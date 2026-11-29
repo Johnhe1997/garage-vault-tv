@@ -850,6 +850,14 @@
       b.setAttribute('aria-pressed',String(item.id===chosen.mine));tabs.append(b);
     }
     bar.append(tabs);main.append(bar);
+    const model=window.GarageVaultPlatform?.tvModel;
+    if(model) {
+      const label=()=>'播放机型 · '+model.label();
+      const settings=button(label(),()=>showPicker('播放机型',model.options,model.mode(),settings,id=>{
+        model.select(id);settings.textContent=label();
+      }),'playback-model','chip');
+      bar.append(settings);
+    }
     const history=chosen.mine==='history', items=history ? historyItems() : savedFavorites();
     if(items.length) {
       const note=el('span','note');
