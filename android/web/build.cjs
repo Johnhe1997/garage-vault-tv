@@ -5,13 +5,13 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 const android = path.resolve(__dirname, '..');
 const app = path.join(android, '../app');
-const generated = process.argv[3] || path.join(android, 'build/generated/web');
-const assets = path.join(generated, 'assets');
-const drawable = path.join(generated, 'res/drawable-nodpi');
-
 const profile = process.argv[2] || 'z7x';
 const profiles = {z7x: 'xgimi-z7x', 'tcl-65a400-pro': 'tcl-65a400-pro'};
 if (!Object.hasOwn(profiles, profile)) throw Error('Unknown Android TV profile: ' + profile);
+
+const generated = path.join(android, 'build', profile === 'z7x' ? '' : profile, 'generated/web');
+const assets = path.join(generated, 'assets');
+const drawable = path.join(generated, 'res/drawable-nodpi');
 
 async function build() {
     fs.rmSync(generated, {recursive: true, force: true});
@@ -20,6 +20,8 @@ async function build() {
     for (const name of ['posters', 'backdrops', 'rockstar.png', 'LICENSE.txt']) {
         fs.cpSync(path.join(app, name), path.join(assets, name), {recursive: true});
     }
+    fs.mkdirSync(path.join(assets, 'licenses'), {recursive: true});
+    fs.copyFileSync(require.resolve('core-js/LICENSE'), path.join(assets, 'licenses/core-js.txt'));
     fs.copyFileSync(path.join(app, 'rockstar.png'), path.join(drawable, 'rockstar.png'));
 
     const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');

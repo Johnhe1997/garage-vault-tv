@@ -6,9 +6,9 @@ Open **Garage Vault** on a TCL 65A400 Pro, XGIMI Z7X projector, LG webOS TV or S
 
 [简体中文](#简体中文) · [English](#english) · [TCL 65A400 Pro APK][tcl-apk] · [极米 Z7X APK][apk] · [LG IPK][ipk] · [Samsung Q60R WGT][wgt] · [版本记录 / Releases][releases] · [来源 / Credits](#credits)
 
-v0.10.0 TCL 65A400 Pro APK · SHA-256 `43caf43c1e021d1408c156fb9eeec5da78d8d64fb74f5a39638251baa9010277`
+v0.10.0 TCL 65A400 Pro APK · SHA-256 `7c28b6e73d447b2c8013a68cbb16ada5c67852da4b8c1a45171ca130d1669cb0`
 
-v0.10.0 Z7X APK · SHA-256 `a5eab563d9bfc5e22217e3af68870567f9c17015945313afad0e32a58ce487fb`
+v0.10.0 Z7X APK · SHA-256 `7c5dec979751ea8cf64cd661ef64a648fa024b04b7e1c3e770583ad024803fad`
 
 v0.10.0 IPK · SHA-256 `76bab9a8ccc4bc26cd368b54993ff82fb8f3066078ae9bd3bf3acebcfa13d407`
 
