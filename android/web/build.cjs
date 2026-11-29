@@ -5,9 +5,14 @@ const path = require('node:path');
 const esbuild = require('esbuild');
 const android = path.resolve(__dirname, '..');
 const app = path.join(android, '../app');
-const generated = path.join(android, 'build/generated/web');
+const generated = process.argv[3] || path.join(android, 'build/generated/web');
 const assets = path.join(generated, 'assets');
 const drawable = path.join(generated, 'res/drawable-nodpi');
+
+const profile = process.argv[2] || 'z7x';
+// A zero preference uses the catalog’s normal ranking up to 4K.
+const heights = {z7x: 1080, 'tcl-65a400-pro': 0};
+if (!Object.hasOwn(heights, profile)) throw Error('Unknown Android TV profile: ' + profile);
 
 async function build() {
     fs.rmSync(generated, {recursive: true, force: true});
@@ -16,8 +21,6 @@ async function build() {
     for (const name of ['posters', 'backdrops', 'rockstar.png', 'LICENSE.txt']) {
         fs.cpSync(path.join(app, name), path.join(assets, name), {recursive: true});
     }
-    fs.mkdirSync(path.join(assets, 'licenses'), {recursive: true});
-    fs.copyFileSync(require.resolve('core-js/LICENSE'), path.join(assets, 'licenses/core-js.txt'));
     fs.copyFileSync(path.join(app, 'rockstar.png'), path.join(drawable, 'rockstar.png'));
 
     const html = fs.readFileSync(path.join(app, 'index.html'), 'utf8');
@@ -28,6 +31,7 @@ async function build() {
     await esbuild.build({
         stdin: { contents: entries.map(file => 'require(' + JSON.stringify(file) + ');').join('\n'), resolveDir: android },
         outfile: path.join(assets, 'tv.js'), bundle: true, target: 'chrome66', legalComments: 'eof',
+        define: {TV_PREFERRED_HEIGHT: String(heights[profile])},
         plugins: [{
             name: 'android-catalog',
             setup(build) {

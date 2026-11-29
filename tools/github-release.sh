@@ -38,7 +38,7 @@ if [[ "$mode" == verify && "$draft" == true ]]; then
 fi
 jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and (.prerelease == false)' "$tmp/release.json" >/dev/null
 
-for file in "${prefix}_all.ipk" "${prefix}_z7x.apk"; do
+for file in "${prefix}_all.ipk" "${prefix}_z7x.apk" "${prefix}_tcl-65a400-pro.apk"; do
     asset_id=$(jq -r --arg name "$file" '.assets[] | select(.name == $name) | .id' "$tmp/release.json")
     if [[ -z "$asset_id" && "$mode" == publish ]]; then
         gh release upload "$RELEASE_TAG" "dist/$file"

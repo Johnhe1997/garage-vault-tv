@@ -48,7 +48,13 @@ jobs:
           ./gradlew --no-daemon assembleRelease assembleDebugAndroidTest
           version=$(node -p "require('../app/appinfo.json').version")
           python3 verify-apk.py build/outputs/apk/release/GarageVaultTV-release-unsigned.apk "../dist/garage-vault-tv_${version}_z7x.apk"
-      - name: Check the README install commands and both package checksums
+      - name: Rebuild and verify the TCL 65A400 Pro APK
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon -PtvProfile=tcl-65a400-pro assembleRelease assembleDebugAndroidTest
+          version=$(node -p "require('../app/appinfo.json').version")
+          python3 verify-apk.py build/tcl-65a400-pro/outputs/apk/release/GarageVaultTV-release-unsigned.apk "../dist/garage-vault-tv_${version}_tcl-65a400-pro.apk"
+      - name: Check the README install commands and package checksums
         run: node tools/release.js check-readme
       - name: Check the requested release on main
         if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
