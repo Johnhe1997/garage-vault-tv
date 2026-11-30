@@ -25,6 +25,59 @@ function catalog(reply,extra={}) {
 function library(){return run('app/library.js',{window:{}}).window.GarageVaultLibrary;}
 const movie=i=>({id:String(i),title:'影片 '+i,year:'2001',family:'电影'});
 
+function liveCatalog(body) {
+    const net=require('../service/catalog-net');
+    return service('catalog.js',{'./catalog-net':{...net,cached:(k,t,load)=>load(),
+        readDocument:async()=>({body,url:'https://example.org/channels.m3u'})}});
+}
+
+test('M3U channel names retain commas without merging distinct channels',async()=>{
+    const c=liveCatalog([
+        '#EXTM3U',
+        '#EXTINF:-1 tvg-name="News, East" group-title="News, local",News, East',
+        'https://example.org/news.m3u8',
+        '#EXTINF:-1 group-title="News, local",Sports, East',
+        'https://example.org/sports.m3u8',
+        '#EXTINF:-1 group-title="News, local",News, East',
+        'https://example.org/news-backup.m3u8'
+    ].join('\r\n'));
+    const r=await c.livePage({source:'live1'});
+    assert.deepEqual(Array.from(r.groups),['News, local']);
+    assert.deepEqual(Array.from(r.items,m=>m.name),['News, East','Sports, East']);
+    assert.deepEqual(Array.from(r.items[0].urls),['https://example.org/news.m3u8','https://example.org/news-backup.m3u8']);
+});
+
+test('M3U stream URLs preserve dollar signs and fragments and reject private addresses',async()=>{
+    const url='https://example.org/live.m3u8?token=ab$cd#stream';
+    const c=liveCatalog([
+        '#EXTM3U',
+        '#EXTINF:-1,Public channel',url,
+        '#EXTINF:-1,Private channel','http://127.0.0.1/private.m3u8',
+        '#EXTINF:-1,Invalid channel','file:///private.m3u8'
+    ].join('\n'));
+    const r=await c.livePage({source:'live1'});
+    assert.equal(r.items.length,1);
+    assert.equal(r.items[0].urls[0],url);
+});
+
+test('TXT live lists keep grouped backup URLs, labels and deduplication',async()=>{
+    const c=liveCatalog([
+        '央视频道,#genre#',
+        'CCTV-1,https://example.org/one.m3u8$Primary#https://example.org/two.m3u8$Backup',
+        'CCTV-1,https://example.org/one.m3u8#http://192.168.1.1/private.m3u8',
+        '地方频道,#genre#',
+        '地方台,https://example.org/local.m3u8'
+    ].join('\n'));
+    const r=await c.livePage({source:'live1'});
+    assert.equal(r.group,'央视频道');
+    assert.deepEqual(Array.from(r.groups),['央视频道','地方频道']);
+    assert.equal(r.items.length,1);
+    assert.equal(r.items[0].name,'CCTV-1');
+    assert.deepEqual(Array.from(r.items[0].urls),['https://example.org/one.m3u8','https://example.org/two.m3u8']);
+    const local=await c.livePage({source:'live1',group:'地方频道'});
+    assert.equal(local.items[0].name,'地方台');
+});
+
 test('the launcher, page title and header agree in Chinese and English', () => {
     const manifest = require('../app/appinfo.json');
     const english = require('../app/resources/en/appinfo.json');
