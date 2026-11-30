@@ -269,10 +269,10 @@ async function poster(p) {
 function channels(body, base) {
     const groups = new Map();
     let group = '频道', next;
-    function add(section, name, text) {
+    function add(section, name, addresses) {
         const label = cleanText(name,80), key=cleanText(section,70) || '频道';
         if (!label) return;
-        const urls=text.split('#').map(v => v.split('$')[0].trim()).filter(v => /^https?:\/\//i.test(v))
+        const urls=addresses.map(v => v.trim()).filter(v => /^https?:\/\//i.test(v))
             .map(v=>publicHttp(v,base)).filter(Boolean);
         if (!urls.length) return;
         if (!groups.has(key)) groups.set(key,new Map());
@@ -284,15 +284,23 @@ function channels(body, base) {
         const line=raw.trim();
         if (!line) continue;
         if (/^#EXTINF:/i.test(line)) {
-            const match=line.match(/group-title="([^"]*)"/i);
-            next={group:match ? match[1] : group, name:line.slice(line.lastIndexOf(',')+1)};
+            // The first comma outside quoted attributes starts the full channel name.
+            let comma=-1,quoted=false;
+            for(let i=8;i<line.length;i++) {
+                if(line[i]==='"')quoted=!quoted;
+                else if(line[i]===',' && !quoted){comma=i;break;}
+            }
+            if(comma<0){next=null;continue;}
+            const match=line.slice(0,comma).match(/(?:^|\s)group-title="([^"]*)"/i);
+            next={group:match ? match[1] : group, name:line.slice(comma+1)};
         } else if (!line.startsWith('#')) {
-            if (next) {add(next.group,next.name,line);next=null;continue;}
+            // In M3U, '$' and '#' belong to the URI; only TXT lists use them as separators.
+            if (next) {add(next.group,next.name,[line]);next=null;continue;}
             const comma=line.indexOf(',');
             if (comma<1) continue;
             const name=line.slice(0,comma), value=line.slice(comma+1).trim();
             if (/^#genre#$/i.test(value)) group=name;
-            else add(group,name,value);
+            else add(group,name,value.split('#').map(v=>v.split('$')[0]));
         }
     }
     return groups;
