@@ -44,8 +44,9 @@ final class PlaybackNetwork implements Interceptor {
             response.close();
             HttpUrl next = location == null ? null : url.resolve(location);
             if (next == null || hop == MAX_REDIRECTS) throw new IOException("Media redirect failed");
+            if (!url.scheme().equals(next.scheme())) throw new IOException("Media redirect changed protocol");
             Request.Builder follow = request.newBuilder().url(next);
-            if (!url.scheme().equals(next.scheme()) || !url.host().equals(next.host()) || url.port() != next.port()) {
+            if (!url.host().equals(next.host()) || url.port() != next.port()) {
                 follow.removeHeader("Authorization").removeHeader("Proxy-Authorization").removeHeader("Cookie").removeHeader("Host");
             }
             request = follow.build();

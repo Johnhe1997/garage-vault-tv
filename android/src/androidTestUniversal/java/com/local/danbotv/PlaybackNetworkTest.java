@@ -82,6 +82,21 @@ public class PlaybackNetworkTest {
         assertEquals(Arrays.asList("/open","/loop","/loop","/loop"),delivered);
     }
 
+    @Test public void rejectsProtocolChangesBeforeTheNextRequest() {
+        List<Request> delivered = new ArrayList<>();
+        OkHttpClient client = new PlaybackNetwork(Dns.SYSTEM).clientBuilder().addInterceptor(chain -> {
+            Request request = chain.request();
+            delivered.add(request);
+            String next = request.url().isHttps() ? "http://cdn.example.org/part" : CDN + "/part";
+            return response(request).code(302).header("Location",next).build();
+        }).build();
+        for (String origin : Arrays.asList(ORIGIN, "http://media.example.org")) {
+            delivered.clear();
+            assertThrows(IOException.class, () -> client.newCall(request(origin + "/open")).execute());
+            assertEquals(1,delivered.size());
+        }
+    }
+
     private static Request request(String url) {
         return new Request.Builder().url(url).build();
     }
