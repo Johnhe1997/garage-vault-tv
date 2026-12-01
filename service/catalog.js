@@ -198,6 +198,10 @@ function normalizedTitle(text) {
 }
 
 async function editions(p) {
+    return lookupEditions(p,false,cached);
+}
+
+async function lookupEditions(p,artworkOnly,cached) {
     const source=findSource(sites,p.source);
     const adapter=provider(source);
     if (adapter) return adapter.editions(source,p);
@@ -220,23 +224,33 @@ async function editions(p) {
             const match=sameCut && sameFamily && (db>0 && id ? String(db)===id && (!year || !movie.year || sameYear) : same && sameYear);
             return {...movie,match,playable:!!match && hasDirect(source,row)};
         }).filter(m=>m.id && m.title);}
-        let items=matches(result.list);
-        if(!items.some(m=>m.match)) {
+        const found=new Map();
+        let playable=false;
+        function collect(rows) {
+            for (const item of matches(rows)) {
+                if (!item.match) continue;
+                const previous=found.get(item.id);
+                const preferred=!previous || item.playable && !previous.playable ? item : previous;
+                const picture=preferred.picture || previous?.picture || item.picture;
+                found.set(item.id,{...preferred,picture});
+                playable=playable || item.playable;
+            }
+        }
+        const foundEnough=()=>artworkOnly ? found.size>0 : playable;
+        collect(result.list);
+        if (!foundEnough()) {
             const pages=Math.min(3,Number(result.pagecount) || 1);
-            for(let page=2;page<=pages && !items.some(m=>m.match);page++) {
+            for (let page=2;page<=pages && !foundEnough();page++) {
                 const next=await cms(source,{ac:'detail',wd:title,pg:String(page)});
-                items=items.concat(matches(next.list));
+                collect(next.list);
             }
         }
         const head=title.split(/[\s:：·•]+/)[0];
-        if (!items.some(m=>m.match) && head!==title && head.length>=2) {
+        if (!foundEnough() && head!==title && head.length>=2) {
             const more=await cms(source,{ac:'detail',wd:head,pg:'1'}).catch(()=>null);
-            if (more) {
-                const seen=new Set(items.map(m=>m.id));
-                items=items.concat(matches(more.list).filter(m=>!seen.has(m.id)));
-            }
+            if (more) collect(more.list);
         }
-        const exact=items.filter(m=>m.match);
+        const exact=[...found.values()];
         return {items:exact, confirmed:exact.length===1};
     });
 }
@@ -247,6 +261,9 @@ const emptyPosters=new Set([
     "https://www.mdzypic.com/upload/vod/20260723-1/c906a7b6a7404f29bcbae67146f39d03.jpg",
     "https://www.mdzypic.com/upload/vod/20261027-1/49489e4cce6f2b59c3a18bcd4e2806f4.jpg"
 ]);
+function cachePosterEditions(key, lifetime, load) {
+    return cached('poster:'+key,lifetime,load);
+}
 async function poster(p) {
     const preferred=findSource(sites,p.source), start=positive(p.next,1,5)-1;
     const choices=[...new Set([preferred,...['魔都','量子','如意'].map(n=>sites.find(s=>s.name===n)).filter(Boolean)])];
@@ -256,7 +273,7 @@ async function poster(p) {
     let data={url:'',next:0};
     for(let i=start;i<choices.length;i++) {
         let result;
-        try {result=await editions({...p,source:choices[i].id});} catch (_) {continue;}
+        try {result=await lookupEditions({...p,source:choices[i].id},true,cachePosterEditions);} catch (_) {continue;}
         const edition=result.items.find(m=>m.match && m.picture && !emptyPosters.has(m.picture) &&
             !/(^|\.)(doubanio|douban)\.com$/i.test(new URL(m.picture).hostname));
         if(edition) {data={url:edition.picture,next:i+1<choices.length ? i+2 : 0};break;}
