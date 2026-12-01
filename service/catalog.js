@@ -226,9 +226,9 @@ async function editions(p) {
     if (adapter) return adapter.editions(source,p);
     if (source.searchable===false) return {items:[],confirmed:false,browseOnly:true};
     const id=String(p.subject || ''), title=cleanText(p.title,120);
+    const wantedSeason=seasonNumber(title);
     const year=(String(p.year || '').match(/^(?:18|19|20)\d{2}(?!\d)/) || [''])[0];
     if ((id && !/^[1-9]\d{0,13}$/.test(id)) || !title) throw Error('节目资料不完整。');
-    const wantedSeason=seasonNumber(title);
     return cached(JSON.stringify(['editions',source.id,id,title,year,p.family || '']),180000,async()=>{
         const result=await cms(source,{ac:'detail',wd:title,pg:'1'});
         function matches(rows) {return rows.map(row=>{
