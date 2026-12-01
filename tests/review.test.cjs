@@ -78,6 +78,31 @@ test('TXT live lists keep grouped backup URLs, labels and deduplication',async()
     assert.equal(local.items[0].name,'地方台');
 });
 
+test('HTTP CMS catalogs allow browsing and ID lookups but never receive title searches', async () => {
+    const calls = [];
+    const net = require('../service/catalog-net');
+    const c = service('catalog.js', {'./catalog-net': {...net, cached: (_key, _ttl, load) => load(),
+        readDocument: async address => {
+            calls.push(new URL(address));
+            return {body: JSON.stringify({code: 1, list: [{vod_id: 7, vod_name: '示例', vod_year: '2024'}]})};
+        }
+    }});
+    const configured = require('../service/sources.json').sites;
+    for (const site of configured.filter(site => site.url && new URL(site.url).protocol === 'http:')) {
+        const args = {source: site.id, title: '示例', year: '2024'};
+        assert.equal(c.sources().sites.find(s => s.id === site.id).searchable, false);
+        assert.equal((await c.sourcePage({...args, query: args.title})).browseOnly, true);
+        await assert.rejects(c.browse({...args, query: args.title}), /目录浏览/);
+        assert.equal((await c.editions(args)).browseOnly, true);
+        await c.poster(args);
+        await c.sourcePage({source: site.id});
+        await c.detail({source: site.id, id: '7'});
+        assert.ok(calls.some(url => url.origin === new URL(site.url).origin && url.searchParams.get('ids') === '7'));
+    }
+    assert.ok(calls.some(url => url.protocol === 'https:' && url.searchParams.get('wd') === '示例'));
+    assert.ok(calls.every(url => url.protocol !== 'http:' || !url.searchParams.has('wd')));
+});
+
 test('the launcher, page title and header agree in Chinese and English', () => {
     const manifest = require('../app/appinfo.json');
     const english = require('../app/resources/en/appinfo.json');
