@@ -22,7 +22,7 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
-import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
@@ -36,11 +36,17 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import okhttp3.Dns;
+import okhttp3.OkHttpClient;
+
 @UnstableApi
 public final class TvActivity extends CatalogActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final TvPlaybackProfile detectedProfile = TvPlaybackProfile.detectDevice();
     private static final String PROFILE_CHOICE = "playbackProfile";
+    private final OkHttpClient mediaHttp = new PlaybackNetwork(Dns.SYSTEM).clientBuilder().build();
+    private OkHttpDataSource.Factory mediaDataSource = new OkHttpDataSource.Factory(mediaHttp)
+        .setUserAgent("GarageVaultTV/" + BuildConfig.VERSION_NAME);
     private PlayerView picture;
     private ExoPlayer player;
     private MediaSession mediaSession;
@@ -162,7 +168,7 @@ public final class TvActivity extends CatalogActivity {
         ExoPlayer.Builder builder = new ExoPlayer.Builder(this, new TvRenderersFactory(this))
             .setTrackSelector(selector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this)
-                .setDataSourceFactory(new DefaultHttpDataSource.Factory().setUserAgent("GarageVaultTV/" + BuildConfig.VERSION_NAME)))
+                .setDataSourceFactory(mediaDataSource))
             .setAudioAttributes(AudioAttributes.DEFAULT, true);
         if (hisenseR55) {
             // Leave room for the catalog WebView and decoder on the R55's 32-bit firmware.

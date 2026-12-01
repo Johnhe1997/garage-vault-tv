@@ -22,8 +22,12 @@ import java.lang.reflect.Field;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import okhttp3.Call;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -118,8 +122,30 @@ public class TvSmokeTest {
         assertNotNull(packages.getApplicationBanner(appId));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         activity = device.startActivitySync(intent);
+        attachFixtureTransport();
         device.runOnMainSync(() -> web = findWeb(activity.findViewById(android.R.id.content)));
         waitFor("!!(window.GarageVaultPlayer && document.querySelector('.card'))");
+    }
+    private void attachFixtureTransport() throws Exception {
+        if (!"android-tv".equals(InstrumentationRegistry.getArguments().getString("tvProfile"))
+                || InstrumentationRegistry.getArguments().containsKey("upgradeStage")) return;
+        // These decoder tests use a local fixture. Replace the factory on this activity only.
+        // The production path and every other origin keep the public address policy.
+        Field transport = activity.getClass().getDeclaredField("mediaHttp");
+        Field source = activity.getClass().getDeclaredField("mediaDataSource");
+        transport.setAccessible(true);
+        source.setAccessible(true);
+        OkHttpClient guarded = (OkHttpClient) transport.get(activity);
+        OkHttpClient fixture = new OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
+            .followRedirects(false).followSslRedirects(false).build();
+        HttpUrl endpoint = media.url("/");
+        Call.Factory calls = request -> {
+            HttpUrl url = request.url();
+            if (endpoint.scheme().equals(url.scheme()) && endpoint.host().equals(url.host())
+                    && endpoint.port() == url.port()) return fixture.newCall(request);
+            return guarded.newCall(request);
+        };
+        source.set(activity, source.getType().getConstructor(Call.Factory.class).newInstance(calls));
     }
     private WebView findWeb(View root) {
         if (root instanceof WebView) return (WebView)root;
