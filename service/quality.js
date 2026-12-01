@@ -166,7 +166,7 @@ async function summarize(data,wanted,profile,displayHeight=0) {
     for(const [track,t] of tracks.entries()) {
         const episode=selectEpisode(t,target);if(episode<0)continue;
         const e=t.episodes[episode],q=specification(t.spec || declared(t.name+' '+e.label),profile,displayHeight);
-        items.push({track,episode,label:e.label,name:t.name,edition:e.edition || '',url:e.url,spec:q,marked:!t.spec && !!q.height});
+        items.push({track,episode,label:e.label,name:t.name,edition:e.edition || '',url:e.url,spec:q,marked:!t.spec && !!q.height,direct:e.direct!==false});
     }
     let cursor=0;
     async function worker() {
@@ -203,7 +203,7 @@ async function summarize(data,wanted,profile,displayHeight=0) {
             const fixedHD=item.spec.height>0 && item.spec.height<=1080;
             preference=item.adaptiveBitrate?'2':fixedHD?'1':'0';
         }
-        return status+preference+item.spec.rank.slice(1);
+        return status+(item.direct?'1':'0')+preference+item.spec.rank.slice(1);
     }
     return {items:items.map(i=>({track:i.track,episode:i.episode,label:i.label,name:i.name,edition:i.edition,
         url:i.url,master:i.master || '',rank:lineRank(i),
