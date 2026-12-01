@@ -28,7 +28,7 @@ function ending(hidden=false) {
     const player=env.window.GarageVaultPlayer;
     player.open({urls:['https://example.org/episode1.mp4'],next:{label:'第2集',run:()=>{starts++;}}});
     video.events.loadedmetadata();video.events.playing();video.currentTime=60;video.ended=true;video.events.ended();
-    return {get,player,starts:()=>starts,show(visible){document.hidden=!visible;events.visibilitychange();},
+    return {get,player,starts:()=>starts,show(visible,notify=true){document.hidden=!visible;if(notify)events.visibilitychange();},
         advance(ms){const end=now+ms;while(timers.size){
             const [id,timer]=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];
             if(timer.at>end)break;
@@ -48,4 +48,11 @@ test('an episode that ends in the background counts down only in front and can s
     h.show(true);h.advance(1000);assert.match(h.get('up-next-play').textContent,/7$/);
     h.get('up-next-cancel').onclick();h.advance(12000);
     assert.equal(h.starts(),0);assert.equal(h.player.state().phase,'ended');
+});
+
+test('a queued final tick observes the hidden flag before visibilitychange is dispatched',()=>{
+    const h=ending();
+    h.advance(7999);h.show(false,false);h.advance(10000);
+    assert.equal(h.starts(),0);assert.equal(h.player.state().phase,'ended');
+    h.show(true);h.advance(8000);assert.equal(h.starts(),1);
 });
