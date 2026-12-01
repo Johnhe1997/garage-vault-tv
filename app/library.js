@@ -27,6 +27,28 @@ window.GarageVaultLibrary = (() => {
   function normalized(title) {
     return String(title || '').normalize('NFKC').toLowerCase().replace(/[\s·•.。:：、，,！!？?'“”‘’《》()（）\-—]/g,'');
   }
+  // Keep season identity in sync with the independently packaged service/catalog.js.
+  function seasonNumber(title) {
+    const text=String(title || '').normalize('NFKC');
+    const chinese=text.match(/第\s*([零〇一二两兩三四五六七八九十百\d]+)\s*[季部]/);
+    const english=text.match(/\b(?:season|s)\s*(\d{1,3})(?![a-z\d])/i) ||
+        text.match(/[a-z\d](?:Season|SEASON|S)(\d{1,3})(?![A-Za-z\d])/);
+    const label=chinese?.[1] || english?.[1];
+    if(!label)return null;
+    if(/^\d+$/.test(label))return Number(label);
+    const digits='零一二三四五六七八九';
+    let total=0,unit=0;
+    for(const c of label.replace(/[〇两兩]/g,c=>c==='〇'?'零':'二')) {
+      if(c==='十' || c==='百') {
+        total+=(unit || 1)*(c==='十'?10:100);
+        unit=0;
+      } else {
+        unit=digits.indexOf(c);
+        if(unit<0)return null;
+      }
+    }
+    return total+unit;
+  }
   function sameWork(source,a,otherSource,b) {
     if(source===otherSource && a.id && String(a.id)===String(b.id))return true;
     if(a.family && b.family && a.family!==b.family)return false;
@@ -37,8 +59,8 @@ window.GarageVaultLibrary = (() => {
     if(subject && other && String(subject)!==String(other))return false;
     const yearA=String(a.year || '').slice(0,4),yearB=String(b.year || '').slice(0,4);
     if(yearA && yearB && yearA!==yearB)return false;
-    const season=t=>(t.match(/第[零一二三四五六七八九十百两0-9]+[季部]|season[0-9]+|s[0-9]{1,2}(?![a-z])/) || [''])[0];
-    if(season(left) && season(right) && season(left)!==season(right))return false;
+    const seasonA=seasonNumber(a.title),seasonB=seasonNumber(b.title);
+    if(seasonA!==null && seasonB!==null && seasonA!==seasonB)return false;
     if(subject && other)return true;
     if((a.refs || []).some(r=>r.source===otherSource && String(r.id)===String(b.id)))return true;
     return !!left && left===right && /^\d{4}$/.test(yearA) && yearA===yearB &&
