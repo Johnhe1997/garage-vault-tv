@@ -491,6 +491,7 @@ window.GarageVaultPlayer = (() => {
       if(code===34 || code===428) {current.onStep(-1);return true;}
     }
     if(!panel.hidden || !upNext.hidden)return false;
+    if(confirm && e.repeat && (controlsHidden() || document.activeElement===scrubber))return true;
     if(controlsHidden()) {
       if(confirm) {focus(current.live?toggle:scrubber);togglePlay();return true;}
       if(direction==='left' || direction==='right') {
