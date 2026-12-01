@@ -955,6 +955,7 @@
       serial:0,trackIndex:0,episodePage:0,manual:'',starting:null};
     detailView=view;
     view.quality=window.GarageVaultSourceChoice(api,()=>detailView===view,()=>view.checked.size===registry.sites.length,()=>refreshQuality(view));
+    view.resumeChecked=new Set();view.details=new Map();
     drawDetail();
   }
   function exitDetail() {
@@ -970,11 +971,20 @@
   }
   function resumeLines(view,lines) {
     const h=view.resume;
-    if(!h || view.manual || view.quality.episode!==h.episode)return lines;
+    if(!h || view.manual || Library.episodeKey(view.quality.episode)!==Library.episodeKey(h.episode))return lines;
     const savedKey=editionKey(h.source,h.movie.id);
     const edition=h.edition || lines.find(l=>l.key===savedKey && l.name===h.track)?.edition;
     if(edition)return lines.filter(l=>l.key===savedKey && l.edition===edition);
     return lines.filter(l=>!l.edition || l.key===savedKey);
+  }
+  function resumeEpisode(data,track,source,previous) {
+    if(!previous)return -1;
+    const sameSource=previous.source===source && String(previous.movie.id)===String(data.id);
+    const oldTrack=sameSource && data.tracks.find(t=>t.name===previous.track);
+    const wanted=Library.episodeKey(previous.episode);
+    return track.episodes.findIndex(e=>Library.episodeKey(e.label)===wanted && (
+      !e.edition && !previous.edition || sameSource && (previous.edition ? previous.edition===e.edition :
+        oldTrack?.episodes.some(old=>old.edition===e.edition))));
   }
   function activeLine(view) {
     return view.data ? view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex) : null;
@@ -1013,7 +1023,7 @@
     for(const [key,choice] of view.choices) {
       let b=view.nodes.get(key);
       if(!b) {
-        b=button('',()=>{view.manual='source';view.starting=null;view.playError='';selectEdition(view,key,true);},'provider-'+key,'provider');
+        b=button('',()=>{view.manual='source';view.starting=null;view.playError='';view.autoplay=false;selectEdition(view,key,true);},'provider-'+key,'provider');
         view.nodes.set(key,b);view.list.append(b);
       }
       const number=(numbers.get(choice.source) || 0)+1;numbers.set(choice.source,number);
@@ -1049,9 +1059,9 @@
     view.active=key;view.detailErrors.delete(key);view.data=null;view.loading=true;view.trackIndex=0;view.episodePage=0;view.playAction.replaceChildren();
     view.playback.hidden=false;view.playback.replaceChildren(el('p','source-status','正在读取 '+label(registry.sites,choice.source)+' 的线路…'));fillProviders(view);
     try {
-      const data=await api('detail',{source:choice.source,id:choice.id});
+      const data=await readEdition(view,key);
       if(detailView!==view || view.serial!==sequence)return;
-      const playable=data.tracks.filter(t=>t.episodes.length);
+      const playable=data.tracks;
       if(!playable.length) {view.blocked.add(key);throw Error('这份节目资料没有播放线路。');}
       view.data={...data,tracks:playable};view.playSource=choice.source;
       const previous=historyItems().find(r=>r.source===choice.source && String(r.movie.id)===String(data.id) && !r.ended);
@@ -1060,24 +1070,23 @@
         view.quality.forEpisode(view.firstEpisode);
       }
       const retiredResume=view.resume && !activeSource(view.resume.source);
-      if(retiredResume && !playable.some(t=>t.episodes.some(e=>e.label===view.resume.episode))) {
-        await view.quality.wait(5500,key);
-        if(detailView!==view || view.serial!==sequence)return;
-      }
       view.loading=false;
-      const best=resumeLines(view,view.quality.ranked(key)).find(l=>l.key===key && !l.failed && !l.unsupported);
-      view.trackIndex=best?best.track:Math.max(0,previous?playable.findIndex(t=>t.name===previous.track):0);
-      const savedEpisode=best?best.episode:previous ? playable[view.trackIndex].episodes.findIndex(e=>e.label===previous.episode) : -1;
+      const target=view.resume || previous;
+      const savedIndex=track=>resumeEpisode(data,track,choice.source,target);
+      const namedTrack=previous ? playable.findIndex(t=>t.name===previous.track) : -1;
+      const matchingTrack=namedTrack>=0 && savedIndex(playable[namedTrack])>=0 ? namedTrack : playable.findIndex(t=>savedIndex(t)>=0);
+      const best=resumeLines(view,view.quality.ranked(key)).find(l=>l.key===key && !l.failed && !l.unsupported &&
+        (!target || playable[l.track] && savedIndex(playable[l.track])>=0));
+      view.trackIndex=best?.track ?? Math.max(0,matchingTrack>=0 ? matchingTrack : namedTrack);
+      const savedEpisode=savedIndex(playable[view.trackIndex]);
       view.episodePage=Math.floor(Math.max(0,savedEpisode)/episodesPerPage);
       const canResume=renderPlayback(view);
       fillProviders(view);
       if(!manual && (canRestore(view.back) || keepPlay && canRestore(oldFocus)))focus(focusKey('play'),true);
-      if(view.autoplay) {
-        view.autoplay=false;
-        const start=focusKey('play');
-        if(start && (!retiredResume || canResume))start.click();
+      if(view.autoplay && (!view.saved && !retiredResume || canResume)) {
+        view.autoplay=false;focusKey('play')?.click();
       }
-      refreshQuality(view);
+      seekRetiredResume(view);refreshQuality(view);
     } catch(e) {
       if(detailView!==view || view.serial!==sequence)return;
       view.loading=false;view.active='';
@@ -1086,6 +1095,33 @@
       const other=[...view.choices.keys()].find(k=>!view.detailErrors.has(k));
       fillProviders(view);if(other && !manual)selectEdition(view,other);
     }
+  }
+  function readEdition(view,key) {
+    if(!view.details.has(key)) {
+      const {source,id}=view.choices.get(key);
+      view.details.set(key,api('detail',{source,id}).then(data=>({...data,tracks:data.tracks.filter(t=>t.episodes.length)})).catch(error=>{
+        view.details.delete(key);throw error;
+      }));
+    }
+    return view.details.get(key);
+  }
+  function seekRetiredResume(view) {
+    const available=()=>detailView===view && view.resume && !activeSource(view.resume.source) && view.data &&
+      !view.loading && !view.manual && !view.starting && !player.isOpen() &&
+      !view.data.tracks.some(track=>resumeEpisode(view.data,track,view.playSource,view.resume)>=0);
+    if(view.resumeSearch || !available())return;
+    const keys=[...view.choices.keys()].filter(key=>key!==view.active && !view.resumeChecked.has(key));
+    if(!keys.length)return;
+    view.resumeSearch=true;
+    Library.pool(keys,3,async key=>{
+      if(!available() || !view.choices.has(key))return;
+      view.resumeChecked.add(key);
+      try {
+        const data=await readEdition(view,key);
+        if(available() && data.tracks.some(track=>resumeEpisode(data,track,view.choices.get(key)?.source,view.resume)>=0))
+          await selectEdition(view,key);
+      } catch (_) {}
+    }).finally(()=>{view.resumeSearch=false;seekRetiredResume(view);});
   }
   async function findEditions(view,sites) {
     const m=view.movie, isDiscovery=view.source===discoverySource;
@@ -1101,6 +1137,7 @@
       if(detailView!==view)return;
       view.checked.add(origin.id);view.quality.notify();
       if(!view.active && !view.loading){const key=[...view.choices.keys()].find(k=>!view.detailErrors.has(k));if(key)selectEdition(view,key);}
+      else seekRetiredResume(view);
     });
   }
   function drawDetail() {
@@ -1169,9 +1206,11 @@
     const ticket={};view.starting=ticket;view.playError='';
     if(fromPlayer)view.episodePage=Math.floor(ep/episodesPerPage);
     const lines=view.quality.ranked(sourceKey);
-    if(!lines.some(l=>l.key===sourceKey && l.track===group && l.episode===ep) && view.quality.episode!==entry.label)
+    if(!lines.some(l=>l.key===sourceKey && l.track===group && l.episode===ep) &&
+      Library.episodeKey(view.quality.episode)!==Library.episodeKey(entry.label))
       view.quality.forEpisode(entry.label);
     fillProviders(view);
+    view.autoplay=false;
     await view.quality.wait(view.manual==='track'?500:5500);
     if(detailView!==view || ticket!==view.starting)return;
     if(view.active!==sourceKey) {
@@ -1247,11 +1286,8 @@
     }
     const previous=view.resume || historyItems().find(r=>String(r.movie.id)===String(m.id) && r.source===origin && !r.ended);
     const current=m.tracks[view.trackIndex];
-    const line=previous && view.quality.episode===previous.episode ? view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex) : null;
-    const sameEdition=(e)=>!e.edition && !previous?.edition || previous?.source===origin && String(previous.movie.id)===String(m.id) &&
-      (previous.edition ? previous.edition===e.edition : !e.edition || m.tracks.find(t=>t.name===previous.track)?.episodes.some(old=>old.edition===e.edition));
-    const savedEpisode=previous ? (line && sameEdition(current.episodes[line.episode])?line.episode:current.episodes.findIndex(e=>e.label===previous.episode && sameEdition(e))) : -1;
-    const resume=savedEpisode>=0 && previous.position>5 && (!previous.duration || previous.position+10<previous.duration);
+    const savedEpisode=resumeEpisode(m,current,origin,previous);
+    const resume=savedEpisode>=0 && unfinished(previous);
     const firstLine=view.quality.episode===view.firstEpisode && view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex);
     const manyTracks=m.tracks.length>1, entries=current.episodes, manyEpisodes=entries.length>1;
     const opening=resume ? savedEpisode : firstLine?.episode || 0;
@@ -1268,7 +1304,7 @@
     if(manyTracks) {
       const lines=el('div','strip h-scroll');lines.setAttribute('data-enter','');view.playback.append(lines);
       m.tracks.forEach((t,i)=>{
-        const b=button(t.name,()=>{view.manual='track';view.starting=null;view.playError='';view.trackIndex=i;view.episodePage=0;renderPlayback(view,'track-'+i);fillProviders(view);},'track-'+i,'chip');
+        const b=button(t.name,()=>{view.manual='track';view.starting=null;view.playError='';view.autoplay=false;view.trackIndex=i;view.episodePage=0;renderPlayback(view,'track-'+i);fillProviders(view);},'track-'+i,'chip');
         b.setAttribute('aria-pressed',String(i===view.trackIndex));lines.append(b);
       });
     }

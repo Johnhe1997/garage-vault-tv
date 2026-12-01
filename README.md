@@ -81,7 +81,7 @@ Garage Vault TV is a Simplified Chinese app for browsing films, series and live 
 | **遥控器优先的大屏交互**<br />*TV-Remote First UI* | 1920×1080 电视安全边距布局，方向键丝滑焦点切换；播放时长按左右键自动阶梯快进（10s → 30s → 60s），下一集支持 8 秒可取消倒计时，长剧每 48 集分组选集。 |
 | **四大电视生态原生适配**<br />*Multi-Platform Native Playback* | 一套前端与目录服务驱动 **LG webOS**（原生播放）、**Samsung Tizen 5.0**（AVPlay 自适应）、**Android TV / Google TV**（Media3 ExoPlayer + SurfaceView）及 **XGIMI Z7X**。 |
 | **17 个点播目录 + 2 份直播表**<br />*17 VOD Catalogs + Live TV* | 聚合主流点播源、西瓜、华语经典电影（12 部）、美国国会图书馆放映厅（8 部）、Internet Archive 电影/纪录影像及 Blender 开放电影，支持多维筛选与全库搜索。 |
-| **智能选线与跨源续播**<br />*Smart Ranking &amp; Cross-Source Resume* | 按机型和面板能力优先匹配最高可解码画质（最高 2160p 4K 自适应 HLS）；可手动切换线路或跨源匹配同片同集，无缝保留观看进度，数据完全留存本地。 |
+| **智能选线与跨源续播**<br />*Smart Ranking &amp; Cross-Source Resume* | 按机型和面板能力优先匹配最高可解码画质（最高 2160p 4K 自适应 HLS）；可手动切换线路或跨源匹配同片同集，无缝保留观看进度，数据完全留存本地。更换片源后，「第7集」与 `EP7` 等同集标签可匹配。<br />Cross-source resume recognizes equivalent episode labels such as `第7集` and `EP7`. |
 
 ---
 
