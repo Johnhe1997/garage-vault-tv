@@ -60,14 +60,23 @@
     return Array.isArray(value) ? value.filter(validSaved).slice(0,200) : [];
   }
   function unfinished(r) {return !r.ended && r.position>5 && (!r.duration || r.position+10<r.duration);}
+  function sameHistoryVersion(a,b) {
+    if(!a.edition && !b.edition)return sameSaved(a.source,a.movie,b);
+    return !!a.edition && a.edition===b.edition && a.source===b.source && String(a.movie.id)===String(b.movie.id);
+  }
+  function continueWatching(records=historyItems()) {
+    const latest=[];
+    for(const record of records)if(!latest.some(r=>sameHistoryVersion(r,record)))latest.push(record);
+    return latest.filter(unfinished);
+  }
   function record(source, movie, episode, track, position, duration, ended, edition) {
-    const rest=historyItems().filter(r=>{
-      if(r.source===source && String(r.movie.id)===String(movie.id))return false;
-      return activeSource(r.source) || !!r.edition || !!edition || !sameSaved(source,movie,r);
-    });
     const {id,title,picture,still,year,kind,remark,area,subject,family}=movie;
-    rest.unshift({source,movie:{id,title,picture,still,year,kind,remark,area,subject,family},episode,track,position,duration,ended,...(edition?{edition}:{})});
-    store('history',rest.slice(0,60));
+    const next={source,movie:{id,title,picture,still,year,kind,remark,area,subject,family},episode,track,position,duration,ended,...(edition?{edition}:{})};
+    const rest=historyItems().filter(r=>{
+      if(Library.episodeKey(r.episode)!==Library.episodeKey(episode) || !sameHistoryVersion(next,r))return true;
+      return activeSource(r.source) && (r.source!==source || String(r.movie.id)!==String(id));
+    });
+    store('history',[next,...rest].slice(0,60));
   }
   function favoriteButton(source,movie) {
     const current=()=>savedFavorites().some(r=>sameSaved(source,movie,r));
@@ -337,8 +346,9 @@
     return art;
   }
   function card(movie,source,options={}) {
-    const key=(options.prefix || 'movie')+'-'+source+'-'+movie.id;
-    const tile=button('',()=>openDetail(source,movie,key,!!options.autoplay),key,'card');
+    const suffix=options.saved ? '-'+encodeURIComponent(JSON.stringify([options.saved.episode,options.saved.edition || ''])) : '';
+    const key=(options.prefix || 'movie')+'-'+source+'-'+movie.id+suffix;
+    const tile=button('',()=>openDetail(source,movie,key,!!options.autoplay,options.saved),key,'card');
     const art=artwork(movie,source), rank=options.ranked ? movie.rank || options.rank : 0;
     if(rank)art.append(el('span','scrim'),el('span','rank',String(rank)));
     if(options.progress>0) {
@@ -646,12 +656,12 @@
         if(canRestore(prior)) {if(options.scroll)main.scrollTop=options.scroll;focus(goal,true);}
       }
     }
-    const resume=historyItems().filter(unfinished).slice(0,12);
+    const resume=continueWatching().slice(0,12);
     if(resume.length) {
       const {block,row}=shelfBlock('继续观看');
       for(const r of resume) {
         const left=r.duration ? Math.max(1,Math.round((r.duration-r.position)/60)) : 0;
-        row.append(card(r.movie,r.source,{prefix:'resume',autoplay:true,progress:r.duration ? r.position/r.duration : .04,
+        row.append(card(r.movie,r.source,{prefix:'resume',autoplay:true,saved:r,progress:r.duration ? r.position/r.duration : .04,
           sub:[r.episode && r.episode!=='正片' ? r.episode : '',left ? '剩余 '+left+' 分钟' : '看到 '+stamp(r.position)].filter(Boolean).join(' · ')}));
       }
       main.append(block);
@@ -874,7 +884,7 @@
         const origin=label(registry.sites,r.source);
         if(!history) {grid.append(card(r.movie,r.source,{prefix:'fav'}));continue;}
         const state=r.ended ? '已看完' : r.position>5 ? '看到 '+stamp(r.position) : '';
-        grid.append(card(r.movie,r.source,{prefix:'history',progress:r.ended ? 1 : r.duration ? r.position/r.duration : 0,
+        grid.append(card(r.movie,r.source,{prefix:'history',saved:r,progress:r.ended ? 1 : r.duration ? r.position/r.duration : 0,
           sub:[r.episode && r.episode!=='正片' ? r.episode : '',state,origin].filter(Boolean).join(' · ')}));
       }
       main.append(grid);
@@ -948,10 +958,10 @@
   }
 
   // ---------- A title's page ----------
-  function openDetail(source, movie, key, autoplay) {
+  function openDetail(source, movie, key, autoplay, saved) {
     catalogScroll=main.scrollTop;returnFocus=key;
     if(unwatch) {unwatch();unwatch=null;}
-    const view={source,movie,autoplay:!!autoplay,data:null,choices:new Map(),checked:new Set(),failed:new Set(),blocked:new Set(),detailErrors:new Map(),
+    const view={source,movie,saved,autoplay:!!autoplay,data:null,choices:new Map(),checked:new Set(),failed:new Set(),blocked:new Set(),detailErrors:new Map(),
       serial:0,trackIndex:0,episodePage:0,manual:'',starting:null};
     detailView=view;
     view.quality=window.GarageVaultSourceChoice(api,()=>detailView===view,()=>view.checked.size===registry.sites.length,()=>refreshQuality(view));
@@ -975,6 +985,15 @@
     const edition=h.edition || lines.find(l=>l.key===savedKey && l.name===h.track)?.edition;
     if(edition)return lines.filter(l=>l.key===savedKey && l.edition===edition);
     return lines.filter(l=>!l.edition || l.key===savedKey);
+  }
+  function resumeEpisode(data,track,source,previous) {
+    if(!previous)return -1;
+    const sameSource=previous.source===source && String(previous.movie.id)===String(data.id);
+    const oldTrack=sameSource && data.tracks.find(t=>t.name===previous.track);
+    const wanted=Library.episodeKey(previous.episode);
+    return track.episodes.findIndex(e=>Library.episodeKey(e.label)===wanted && (
+      !e.edition && !previous.edition || sameSource && (previous.edition ? previous.edition===e.edition :
+        oldTrack?.episodes.some(old=>old.edition===e.edition))));
   }
   function activeLine(view) {
     return view.data ? view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex) : null;
@@ -1054,7 +1073,7 @@
       const playable=data.tracks.filter(t=>t.episodes.length);
       if(!playable.length) {view.blocked.add(key);throw Error('这份节目资料没有播放线路。');}
       view.data={...data,tracks:playable};view.playSource=choice.source;
-      const previous=historyItems().find(r=>r.source===choice.source && String(r.movie.id)===String(data.id) && !r.ended);
+      const previous=view.resume?.source===choice.source && String(view.resume.movie.id)===String(data.id) ? view.resume : null;
       if(view.quality.episode===undefined) {
         view.firstEpisode=view.resume?.episode || playable[0].episodes[0].label;
         view.quality.forEpisode(view.firstEpisode);
@@ -1072,10 +1091,8 @@
       const canResume=renderPlayback(view);
       fillProviders(view);
       if(!manual && (canRestore(view.back) || keepPlay && canRestore(oldFocus)))focus(focusKey('play'),true);
-      if(view.autoplay) {
-        view.autoplay=false;
-        const start=focusKey('play');
-        if(start && (!retiredResume || canResume))start.click();
+      if(view.autoplay && (!view.saved && !retiredResume || canResume)) {
+        view.autoplay=false;focusKey('play')?.click();
       }
       refreshQuality(view);
     } catch(e) {
@@ -1136,7 +1153,7 @@
     view.providers.append(el('h2','','片源'),view.list,view.retry);
     page.append(view.playback,view.providers);
     paintMeta(view);
-    const resume=historyItems().find(r=>unfinished(r) && sameSaved(view.source,m,r));
+    const resume=view.saved || continueWatching().find(r=>sameSaved(view.source,m,r));
     view.resume=resume;
     if(resume)addEdition(view,resume.source,resume.movie.id,m.title);
     if(!isDiscovery) {
@@ -1228,7 +1245,8 @@
       },
       onClose:()=>{
         if(detailView!==view)return;
-        view.resume=historyItems().find(r=>unfinished(r) && sameSaved(view.source,view.movie,r));
+        view.saved=null;
+        view.resume=continueWatching().find(r=>sameSaved(view.source,view.movie,r));
         renderPlayback(view,key);refreshQuality(view);
       }});
     fillProviders(view);
@@ -1245,16 +1263,13 @@
       view.synopsis.textContent=m.synopsis || '';
       view.synopsisToggle.hidden=!m.synopsis || view.synopsis.scrollHeight<=view.synopsis.clientHeight+1;
     }
-    const previous=view.resume || historyItems().find(r=>String(r.movie.id)===String(m.id) && r.source===origin && !r.ended);
+    const previous=view.resume;
     const current=m.tracks[view.trackIndex];
-    const line=previous && view.quality.episode===previous.episode ? view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex) : null;
-    const sameEdition=(e)=>!e.edition && !previous?.edition || previous?.source===origin && String(previous.movie.id)===String(m.id) &&
-      (previous.edition ? previous.edition===e.edition : !e.edition || m.tracks.find(t=>t.name===previous.track)?.episodes.some(old=>old.edition===e.edition));
-    const savedEpisode=previous ? (line && sameEdition(current.episodes[line.episode])?line.episode:current.episodes.findIndex(e=>e.label===previous.episode && sameEdition(e))) : -1;
-    const resume=savedEpisode>=0 && previous.position>5 && (!previous.duration || previous.position+10<previous.duration);
+    const savedEpisode=resumeEpisode(m,current,origin,previous);
+    const resume=savedEpisode>=0 && unfinished(previous);
     const firstLine=view.quality.episode===view.firstEpisode && view.quality.ranked(view.active).find(l=>l.key===view.active && l.track===view.trackIndex);
     const manyTracks=m.tracks.length>1, entries=current.episodes, manyEpisodes=entries.length>1;
-    const opening=resume ? savedEpisode : firstLine?.episode || 0;
+    const opening=savedEpisode>=0 ? savedEpisode : firstLine?.episode || 0;
     const play=action('play',resume ? '继续播放' : '播放',()=>startPlayback(view,view.trackIndex,opening,resume?previous.position:0,'play'),'play','primary');
     const hint=[manyEpisodes ? entries[opening].label : '',resume ? stamp(previous.position) : ''].filter(Boolean).join(' · ');
     if(hint)play.append(el('small','',hint));

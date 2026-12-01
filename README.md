@@ -38,9 +38,9 @@
 
 ---
 
-车房宝库让你用电视遥控器找片、看直播，也能接着上次的进度看完一部电影。Android TV 和 Google TV 使用同一个通用 APK，内置海信 Vidda R55 和 TCL 65A400 Pro 的播放配置；LG webOS、三星 Q60R 和极米 Z7X 使用各自的安装包。收藏与观看进度仅保存在本机。
+车房宝库让你用电视遥控器找片、看直播，也能接着上次的进度看完一部电影。Android TV 和 Google TV 使用同一个通用 APK，内置海信 Vidda R55 和 TCL 65A400 Pro 的播放配置；LG webOS、三星 Q60R 和极米 Z7X 使用各自的安装包。收藏与观看进度仅保存在本机。「观看历史」保留各集与独立版本的进度，首页「继续观看」显示每个版本的最近进度。
 
-Garage Vault TV is a Simplified Chinese app for browsing films, series and live channels with a TV remote. One APK runs on Android TV and Google TV, with built-in profiles for the Hisense Vidda R55 and TCL 65A400 Pro. LG webOS, Samsung Q60R and XGIMI Z7X have separate packages. Favorites and watch progress are saved on the device.
+Garage Vault TV is a Simplified Chinese app for browsing films, series and live channels with a TV remote. One APK runs on Android TV and Google TV, with built-in profiles for the Hisense Vidda R55 and TCL 65A400 Pro. LG webOS, Samsung Q60R and XGIMI Z7X have separate packages. Favorites and watch progress are saved on the device. Viewing History keeps individual episodes and distinct versions. Continue Watching shows the latest progress for each version.
 
 ---
 
