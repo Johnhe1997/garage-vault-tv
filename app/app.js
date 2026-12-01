@@ -1160,21 +1160,23 @@
     if(number(entries[index-1])>here)return index-1;
     return -1;
   }
-  async function startPlayback(view,group,ep,start,key,fromPlayer) {
+  async function startPlayback(view,group,ep,start,key,fromPlayer,selection) {
     if(detailView!==view || view.starting || !view.data) {
       if(fromPlayer && player.isOpen())player.close();
       return;
     }
-    const movie=view.data, source=view.playSource, sourceKey=view.active, track=movie.tracks[group], entry=track.episodes[ep];
+    const active=view.active;
+    const {movie=view.data,source=view.playSource,sourceKey=active}=selection || {};
+    const track=movie.tracks[group], entry=track.episodes[ep];
     const ticket={};view.starting=ticket;view.playError='';
-    if(fromPlayer)view.episodePage=Math.floor(ep/episodesPerPage);
+    if(fromPlayer && sourceKey===active)view.episodePage=Math.floor(ep/episodesPerPage);
     const lines=view.quality.ranked(sourceKey);
     if(!lines.some(l=>l.key===sourceKey && l.track===group && l.episode===ep) && view.quality.episode!==entry.label)
       view.quality.forEpisode(entry.label);
     fillProviders(view);
     await view.quality.wait(view.manual==='track'?500:5500);
     if(detailView!==view || ticket!==view.starting)return;
-    if(view.active!==sourceKey) {
+    if(view.active!==active) {
       view.starting=null;
       if(fromPlayer && player.isOpen())player.close();
       return;
@@ -1204,22 +1206,42 @@
     if(compatible(raw) && !specified?.unsupported)add(raw,raw.url);
     // A slow metadata server must not remove existing same-edition fallback tracks.
     if(first.key===sourceKey)for(const [i,t] of movie.tracks.entries()) {
-      const e=t.episodes.find(e=>e.label===entry.label && (e.edition || '')===first.edition);
-      if(e && !ranked.some(l=>l.key===sourceKey && l.track===i && l.unsupported))add({...raw,track:i,name:t.name},e.url);
+      const episode=t.episodes.findIndex(e=>e.label===entry.label && (e.edition || '')===first.edition);
+      if(episode>=0 && !ranked.some(l=>l.key===sourceKey && l.track===i && l.unsupported))
+        add({...raw,track:i,episode,name:t.name},t.episodes[episode].url);
     }
     view.starting=null;
-    const entries=track.episodes, later=following(entries,ep);
-    const jump=i=>startPlayback(view,group,i,0,'episode-'+i,true);
-    player.open({title:movie.title+(entries.length>1 ? ' · '+first.label : ''),source:label(registry.sites,first.source),
+    const details=new Map([[sourceKey,movie]]);
+    const pendingTitle=l=>movie.title+(track.episodes.length>1 && l.label ? ' · '+l.label : '');
+    function guide(l,data) {
+      const entries=data.tracks[l.track]?.episodes;
+      if(entries?.[l.episode]?.label!==l.label)return {title:pendingTitle(l)};
+      const later=following(entries,l.episode);
+      const jump=i=>startPlayback(view,l.track,i,0,l.key===active && l.track===view.trackIndex ? 'episode-'+i : 'play',true,
+        {source:l.source,sourceKey:l.key,movie:data});
+      return {title:data.title+(entries.length>1 ? ' · '+l.label : ''),
+        episodes:entries.length>1 ? {labels:entries.map(e=>e.label),index:l.episode} : null,
+        onEpisode:jump,next:later>=0 ? {label:entries[later].label,run:()=>jump(later)} : null};
+    }
+    function episodeGuide(index) {
+      const l=options[index];
+      if(!details.has(l.key)) {
+        details.set(l.key,api('detail',{source:l.source,id:l.id}).then(data=>{
+          const playable={...data,tracks:data.tracks.filter(t=>t.episodes.length)};
+          details.set(l.key,playable);return playable;
+        }).catch(()=>{details.delete(l.key);return null;}));
+      }
+      const data=details.get(l.key);
+      return data.then ? data.then(result=>result ? guide(l,result) : {title:pendingTitle(l)}) : guide(l,data);
+    }
+    const initial=first.key===sourceKey ? guide(first,movie) : {title:pendingTitle(first)};
+    player.open({...initial,episodeGuide,source:label(registry.sites,first.source),
       reduceBitrateOnStall:adaptivePlayback && view.manual!=='track',
       sources:options.map(l=>label(registry.sites,l.source)),lines:options.map(l=>l.name+(l.spare ? ' · 备用清单' : '')),
       qualities:options.map(l=>l.quality && !l.failed ? (l.adaptive?'自适应上限 ':'')+l.quality:''),urls:options.map(l=>l.url),start,
       // The stream's own figures let the television open an adaptive ladder at its best rung.
       specs:options.map(l=>({adaptive:!!(l.adaptive || l.spare) && !l.failed,bitrate:l.bitrate || 0,
         width:l.marked ? 0 : l.width || 0,height:l.marked ? 0 : l.height || 0})),
-      episodes:entries.length>1 ? {labels:entries.map(e=>e.label),index:ep} : null,
-      onEpisode:jump,
-      next:later>=0 ? {label:entries[later].label,run:()=>jump(later)} : null,
       onAbort:()=>{view.starting=null;},
       onProgress:(pos,duration,ended,index)=>{
         const l=options[index], m=l.key===sourceKey ? movie : {...movie,id:l.id,title:view.movie.title,

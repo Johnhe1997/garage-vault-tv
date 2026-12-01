@@ -130,6 +130,8 @@ v0.14.0 Samsung Q60R WGT (unsigned) · SHA-256 `6f8cecbbcdbbde3855ecbb702bcdab50
 | `返回 / Back` | 首次按收起控制栏，再次按退出播放 |
 | `频道 + / -` | 直播模式下快速换台（支持部分机型及三星 Q60R） |
 
+选集和「下一集」以当前播放线路为准。
+
 #### 机型专项适配说明
 
 - **三星 Q60R（Tizen 5.0）**：「自适应优先」会先尝试有多档码率的兼容 HLS，让 AVPlay 从低码率起播。只有固定线路可用时，默认优先选 1080p 及以下。遇到持续停顿，有更低码率的同版片源时会保留进度换线。详情页仍可手选 4K，直播时可用遥控器的频道加减键换台。如果频道迟迟没有起播，应用会尝试同一频道的备用地址。[Q60R 真机记录](releases/v0.10.2.md)
@@ -218,6 +220,8 @@ garage-vault-tv/
 | `Left / Right` (hold) | Accelerate seek steps to 30 or 60 seconds |
 | `Back` | Dismiss the on-screen controls, then exit playback |
 | `Channel + / -` | Switch live TV channels (supported models incl. Samsung Q60R) |
+
+The episode picker and Next Episode follow the active playback line.
 
 #### Device-specific profiles
 
