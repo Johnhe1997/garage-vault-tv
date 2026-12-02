@@ -124,7 +124,7 @@ v0.14.0 Samsung Q60R WGT (unsigned) · SHA-256 `6f8cecbbcdbbde3855ecbb702bcdab50
 
 | 遥控器按键 | 播放控制说明 |
 | --- | --- |
-| `确定 / OK` | 暂停或继续播放 |
+| `确定 / OK` | 按一次暂停或继续播放，长按不会重复切换 |
 | `左 / 右`（短按） | 快退或快进 10 秒 |
 | `左 / 右`（长按） | 步进加速至 30 秒或 60 秒 |
 | `返回 / Back` | 首次按收起控制栏，再次按退出播放 |
@@ -213,7 +213,7 @@ garage-vault-tv/
 
 | Remote key | Playback action |
 | --- | --- |
-| `OK` | Pause or resume playback |
+| `OK` | Pause or resume playback once per press |
 | `Left / Right` (tap) | Seek backward or forward by 10 seconds |
 | `Left / Right` (hold) | Accelerate seek steps to 30 or 60 seconds |
 | `Back` | Dismiss the on-screen controls, then exit playback |
