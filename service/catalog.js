@@ -20,10 +20,10 @@ function findSource(list, id) {
     return entry;
 }
 
-async function cms(source, params) {
+async function cms(source, params, deadline) {
     const url = new URL(source.url);
     Object.keys(params).forEach(k => {if (params[k] !== '') url.searchParams.set(k, params[k]);});
-    const doc = await readDocument(url.href, true);
+    const doc = await readDocument(url.href, true, 0, deadline);
     let result;
     try { result = JSON.parse(doc.body); } catch (_) { throw new Error('片源没有返回有效的节目数据。'); }
     if (!result || typeof result!=='object') throw Error('片源没有返回有效的节目数据。');
@@ -199,6 +199,24 @@ async function streamQuality(p) {
 }
 
 
+const editionLookups=new Map();
+function cancelEditions(p) {
+    const lookup=editionLookups.get(p.requestId);
+    if (lookup) lookup.cancelled=true;
+    return {cancelled:!!lookup};
+}
+
+async function editionPage(source,title,page,lookup) {
+    const check=()=>{
+        if (lookup.cancelled) throw Error('已取消片源匹配。');
+        if (Date.now()>=lookup.deadline) throw Error('片源匹配超时，请重试。');
+    };
+    check();
+    const result=await cms(source,{ac:'detail',wd:title,pg:String(page)},Math.min(lookup.deadline,Date.now()+11000));
+    check();
+    return result;
+}
+
 function normalizedTitle(text) {
     return cleanText(text,150).normalize('NFKC').toLowerCase().replace(/[\s·•.。:：、，,！!？?'“”‘’《》()（）\-—]/g,'');
 }
@@ -227,6 +245,22 @@ function seasonNumber(title) {
 }
 
 async function editions(p) {
+    // Four upstream requests at most, sharing one deadline across redirects and pages.
+    const limit=Date.now()+44000;
+    const requestId=typeof p.requestId==='string' && /^[a-z0-9-]{1,60}$/.test(p.requestId) ? p.requestId : '';
+    const lookup={cancelled:false,deadline:Number.isFinite(p.deadline) ? Math.min(limit,p.deadline) : limit};
+    if (requestId) {
+        if (editionLookups.has(requestId)) throw Error('片源匹配已在进行。');
+        editionLookups.set(requestId,lookup);
+    }
+    try {
+        return await timedEditions(p,lookup,!!requestId || Number.isFinite(p.deadline));
+    } finally {
+        if (requestId) editionLookups.delete(requestId);
+    }
+}
+
+async function timedEditions(p,lookup,requestScoped) {
     const source=findSource(sites,p.source);
     const adapter=provider(source);
     if (adapter) return adapter.editions(source,p);
@@ -236,7 +270,7 @@ async function editions(p) {
     const year=(String(p.year || '').match(/^(?:18|19|20)\d{2}(?!\d)/) || [''])[0];
     if ((id && !/^[1-9]\d{0,13}$/.test(id)) || !title) throw Error('节目资料不完整。');
     return cached(JSON.stringify(['editions',source.id,id,title,year,p.family || '']),180000,async()=>{
-        const result=await cms(source,{ac:'detail',wd:title,pg:'1'});
+        const result=await editionPage(source,title,1,lookup);
         function matches(rows) {return rows.map(row=>{
             const movie=card(source,row);
             const db=Number(row.vod_douban_id);
@@ -252,25 +286,34 @@ async function editions(p) {
             const match=sameCut && sameFamily && sameSeason && (db>0 && id ? String(db)===id && (!year || !movie.year || sameYear) : same && sameYear);
             return {...movie,match,playable:!!match && hasDirect(source,row)};
         }).filter(m=>m.id && m.title);}
-        let items=matches(result.list);
+        let items=matches(result.list),partial=false;
+        async function loadMore(term,page) {
+            try {return await editionPage(source,term,page,lookup);}
+            catch(error) {
+                if (lookup.cancelled) throw error;
+                partial=true;
+                return null;
+            }
+        }
         if(!items.some(m=>m.match)) {
             const pages=Math.min(3,Number(result.pagecount) || 1);
             for(let page=2;page<=pages && !items.some(m=>m.match);page++) {
-                const next=await cms(source,{ac:'detail',wd:title,pg:String(page)});
+                const next=await loadMore(title,page);
+                if (!next) break;
                 items=items.concat(matches(next.list));
             }
         }
         const head=title.split(/[\s:：·•]+/)[0];
-        if (!items.some(m=>m.match) && head!==title && head.length>=2) {
-            const more=await cms(source,{ac:'detail',wd:head,pg:'1'}).catch(()=>null);
+        if (!partial && !items.some(m=>m.match) && head!==title && head.length>=2) {
+            const more=await loadMore(head,1);
             if (more) {
                 const seen=new Set(items.map(m=>m.id));
                 items=items.concat(matches(more.list).filter(m=>!seen.has(m.id)));
             }
         }
         const exact=items.filter(m=>m.match);
-        return {items:exact, confirmed:exact.length===1};
-    });
+        return {items:exact,confirmed:!partial && exact.length===1,...(partial?{partial:true}:{})};
+    },result=>!result.partial,requestScoped ? lookup : undefined);
 }
 
 const posterCache=new Map();
@@ -360,4 +403,4 @@ function sources() {
     return {sites:names(sites),live:names(live),defaultSource:preferred.id};
 }
 
-module.exports={sources,browse,sourcePage,detail,editions,streamQuality,poster,livePage,...discovery};
+module.exports={sources,browse,sourcePage,detail,editions,cancelEditions,streamQuality,poster,livePage,...discovery};
