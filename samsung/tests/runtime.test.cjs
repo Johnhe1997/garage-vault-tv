@@ -56,7 +56,7 @@ test('Q60R selects supported HLS variants when LG and Samsung decoder capabiliti
     assert.equal(quality.specification({width:3840, height:2160, fps:120, codecs:'hvc1'}, 'samsung-q60r').unsupported, true);
 });
 
-function player() {
+function player(video, attach = attachAVPlay) {
     const calls = [], prepares = [], listeners = [], seeks = [], picture = {Width:1920, Height:1080};
     class Surface extends EventTarget {
         setAttribute(name, value) { this[name + 'Attribute'] = value; }
@@ -73,7 +73,9 @@ function player() {
         seekTo(ms, ok, fail) { seeks.push({ms, ok, fail}); }, getDuration() { return 90000; },
         getTotalTrackInfo() { return []; }, getCurrentStreamInfo() { return [{type:'VIDEO', extra_info:JSON.stringify(picture)}]; }
     };
-    const surface = attachAVPlay({id:'video', ownerDocument:{createElement:() => new Surface()}, parentNode:{replaceChild() {}}}, av);
+    const surface = attach(video || {
+        id:'video', ownerDocument:{createElement:() => new Surface()}, parentNode:{replaceChild() {}}
+    }, av);
     return {surface, calls, prepares, listeners, seeks, picture};
 }
 
@@ -82,7 +84,8 @@ test('AVPlay fences stale callbacks, resumes in milliseconds, pauses and release
     surface.src = 'https://example.org/first.mp4'; surface.load(); surface.play();
     surface.src = 'https://example.org/main.m3u8'; surface.load(); surface.play();
     prepares[0].ok(); listeners[0].onerror('old');
-    assert.equal(surface.error, null); assert.ok(surface.paused);
+    assert.equal(surface.error, null); assert.equal(surface.paused, false);
+    assert.ok(!calls.some(([action]) => action === 'play'));
     surface.addEventListener('loadedmetadata', () => { surface.currentTime = 12; }, {once: true});
     prepares[1].ok();
     assert.equal(seeks[0].ms, 12000); assert.equal(surface.currentTime, 12);
@@ -100,3 +103,40 @@ test('AVPlay fences stale callbacks, resumes in milliseconds, pauses and release
     assert.equal(surface.readyState, 0); assert.equal(surface.currentTime, 0); assert.equal(surface.ended, false);
     assert.deepEqual(calls.at(-1), ['close']);
 });
+
+for (const [control, pause] of [
+    ['remote', (shared, w) => shared.handleKey({keyCode:19})],
+    ['screen', (shared, w) => w.document.getElementById('play-toggle').click()]
+]) {
+    test(`the ${control} control cancels pending AVPlay and stops its line watchdog`, async t => {
+        const html = fs.readFileSync(path.join(__dirname, '../../app/index.html'), 'utf8');
+        const js = fs.readFileSync(path.join(__dirname, '../../app/player.js'), 'utf8');
+        const adapter = fs.readFileSync(require.resolve('../avplay'), 'utf8');
+        const {window:w} = new JSDOM(html, {runScripts:'outside-only', pretendToBeVisual:true});
+        t.after(() => w.close());
+        const timers = new Map();
+        let timer = 0;
+        w.setTimeout = (run, delay) => { timers.set(++timer, {run, delay}); return timer; };
+        w.clearTimeout = id => timers.delete(id);
+        const attach = w.eval('(function(module) {' + adapter + '\nreturn module.exports.attachAVPlay;})')({exports:{}});
+        const {surface, calls, prepares} = player(w.document.getElementById('video'), attach);
+        w.eval(js);
+        const shared = w.GarageVaultPlayer;
+        shared.open({urls:['https://example.org/film.mp4', 'https://example.org/backup.mp4']});
+        assert.ok([...timers.values()].some(({delay}) => delay === 25000));
+        pause(shared, w);
+        assert.equal(surface.paused, true);
+        assert.equal(shared.state().phase, 'paused');
+        assert.ok(![...timers.values()].some(({delay}) => delay >= 25000));
+        prepares[0].ok();
+        assert.equal(shared.state().index, 0);
+        assert.ok(!calls.some(([action]) => action === 'play' || action === 'pause'));
+        shared.handleKey({keyCode:415});
+        assert.equal(shared.state().phase, 'playing');
+        assert.equal(calls.filter(([action]) => action === 'play').length, 1);
+        pause(shared, w);
+        assert.equal(shared.state().phase, 'paused');
+        assert.deepEqual(calls.at(-1), ['pause']);
+        shared.close();
+    });
+}

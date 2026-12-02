@@ -150,16 +150,18 @@ function attachAVPlay(video, av) {
         start();
     };
     surface.pause = () => {
+        if (!requested) return;
+        if (playing) {
+            try { av.pause(); } catch (cause) { fail(cause); return; }
+        }
         requested = false;
-        if (!playing) return;
-        try { av.pause(); } catch (cause) { fail(cause); return; }
         playing = false; emit('pause');
     };
     Object.defineProperties(surface, {
         nativeVideoSize: {value: true},
         src: {get: () => surface.getAttribute('src') || '', set: url => surface.setAttribute('src', url)},
         currentTime: {get: () => queued !== null ? queued : seeking ? seekTarget : time, set: seek},
-        duration: {get: () => duration}, paused: {get: () => !playing}, ended: {get: () => ended},
+        duration: {get: () => duration}, paused: {get: () => !requested}, ended: {get: () => ended},
         videoWidth: {get: () => width}, videoHeight: {get: () => height},
         readyState: {get: () => ready ? 4 : 0}, seeking: {get: () => seeking}, error: {get: () => error},
         audioTracks: {get: () => audio}, textTracks: {get: () => captions}
