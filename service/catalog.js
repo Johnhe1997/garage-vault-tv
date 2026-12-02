@@ -197,12 +197,36 @@ function normalizedTitle(text) {
     return cleanText(text,150).normalize('NFKC').toLowerCase().replace(/[\s·•.。:：、，,！!？?'“”‘’《》()（）\-—]/g,'');
 }
 
+// Keep season identity in sync with the independently packaged app/library.js.
+function seasonNumber(title) {
+    const text=String(title || '').normalize('NFKC');
+    const chinese=text.match(/第\s*([零〇一二两兩三四五六七八九十百\d]+)\s*[季部]/);
+    const english=text.match(/\b(?:season|s)\s*(\d{1,3})(?![a-z\d])/i) ||
+        text.match(/[a-z\d](?:Season|SEASON|S)(\d{1,3})(?![A-Za-z\d])/);
+    const label=chinese?.[1] || english?.[1];
+    if(!label)return null;
+    if(/^\d+$/.test(label))return Number(label);
+    const digits='零一二三四五六七八九';
+    let total=0,unit=0;
+    for(const c of label.replace(/[〇两兩]/g,c=>c==='〇'?'零':'二')) {
+        if(c==='十' || c==='百') {
+            total+=(unit || 1)*(c==='十'?10:100);
+            unit=0;
+        } else {
+            unit=digits.indexOf(c);
+            if(unit<0)return null;
+        }
+    }
+    return total+unit;
+}
+
 async function editions(p) {
     const source=findSource(sites,p.source);
     const adapter=provider(source);
     if (adapter) return adapter.editions(source,p);
     if (source.searchable===false) return {items:[],confirmed:false,browseOnly:true};
     const id=String(p.subject || ''), title=cleanText(p.title,120);
+    const wantedSeason=seasonNumber(title);
     const year=(String(p.year || '').match(/^(?:18|19|20)\d{2}(?!\d)/) || [''])[0];
     if ((id && !/^[1-9]\d{0,13}$/.test(id)) || !title) throw Error('节目资料不完整。');
     return cached(JSON.stringify(['editions',source.id,id,title,year,p.family || '']),180000,async()=>{
@@ -217,7 +241,9 @@ async function editions(p) {
             const wantedCut=cut(title+' '+(p.family || '')),actualCut=cut(movie.title+' '+movie.kind);
             const sameCut=wantedCut===actualCut || wantedCut==='解说' && p.family==='解说' && !!actualCut;
             const sameYear=year && movie.year && movie.year.slice(0,4)===year;
-            const match=sameCut && sameFamily && (db>0 && id ? String(db)===id && (!year || !movie.year || sameYear) : same && sameYear);
+            const actualSeason=seasonNumber(movie.title);
+            const sameSeason=wantedSeason===null || actualSeason===null || wantedSeason===actualSeason;
+            const match=sameCut && sameFamily && sameSeason && (db>0 && id ? String(db)===id && (!year || !movie.year || sameYear) : same && sameYear);
             return {...movie,match,playable:!!match && hasDirect(source,row)};
         }).filter(m=>m.id && m.title);}
         let items=matches(result.list);
