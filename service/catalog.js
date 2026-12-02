@@ -154,12 +154,14 @@ function* episodes(source,line) {
         const pathname=new URL(url).pathname.toLowerCase();
         const direct=/\.(?:m3u8|mp4|m4v|webm|mov|ts|mkv|mp3|m4a|aac)$/.test(pathname);
         if(!direct && (/\/(?:share|play|embed)\//i.test(pathname) || /\.(html?|aspx?)$/i.test(pathname)))continue;
+        // The episode flag gives recognized media suffixes priority over unknown formats.
         yield {label:cleanText(split<0?'':raw.slice(0,split),70) || '正片',url,direct};
     }
 }
+// An accepted direct URL can be opened by the player even when its format is unknown.
 function hasDirect(source,row) {
     for(const line of parts(String(row.vod_play_url || ''),'$$$',18))
-        for(const entry of episodes(source,line))if(entry.direct)return true;
+        if(!episodes(source,line).next().done)return true;
     return false;
 }
 function tracks(source,row) {
