@@ -33,10 +33,14 @@ import okhttp3.ResponseBody;
 
 final class CatalogNetwork {
     private final ThreadPoolExecutor pool = new ThreadPoolExecutor(6, 6, 0L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(48));
-    private final OkHttpClient http = new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .proxy(Proxy.NO_PROXY).dns(host -> resolve(host, false)).build();
-    private final OkHttpClient https = http.newBuilder().dns(host -> resolve(host, true)).build();
+    private final OkHttpClient http = clientBuilder(host -> resolve(Dns.SYSTEM, host, false)).build();
+    private final OkHttpClient https = http.newBuilder().dns(host -> resolve(Dns.SYSTEM, host, true)).build();
     private volatile boolean closed;
+
+    static OkHttpClient.Builder clientBuilder(Dns dns) {
+        return new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+            .proxy(Proxy.NO_PROXY).dns(dns);
+    }
 
     private static boolean publicAddress(InetAddress address, boolean allowBenchmark) {
         byte[] ip = address.getAddress();
@@ -48,16 +52,16 @@ final class CatalogNetwork {
             && !address.isLinkLocalAddress() && !(a == 100 && b >= 64 && b <= 127);
     }
 
-    private static List<InetAddress> resolve(String host, boolean tls) throws UnknownHostException {
+    static List<InetAddress> resolve(Dns dns, String host, boolean tls) throws UnknownHostException {
         List<InetAddress> allowed = new ArrayList<>();
-        for (InetAddress address : Dns.SYSTEM.lookup(host)) {
+        for (InetAddress address : dns.lookup(host)) {
             if (publicAddress(address, tls)) allowed.add(address);
         }
         if (allowed.isEmpty()) throw new UnknownHostException("Unsupported catalog address");
         return allowed;
     }
 
-    private static boolean valid(HttpUrl url) throws UnknownHostException {
+    static boolean valid(HttpUrl url) throws UnknownHostException {
         if (url == null || !url.username().isEmpty() || !url.password().isEmpty()) return false;
         String host = url.host().replaceFirst("\\.$", "");
         if (host.contains(":") || host.matches("[0-9.]+")) return publicAddress(InetAddress.getByName(host), false);
