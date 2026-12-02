@@ -7,7 +7,7 @@ const { TextDecoder } = require('util');
 const { version } = require('./package.json');
 const {positive, publicHttp, cleanText, cached} = require('./catalog-common');
 
-// Media hosts come from upstream catalogs. Connect only to a public DNS answer.
+// Catalog and media requests both connect only to a public DNS answer.
 function publicLookup(tls,host, options, callback) {
     dns.lookup(host,{...options,all:true},(error,addresses)=>{
         if(error)return callback(error);
@@ -20,6 +20,11 @@ function publicLookup(tls,host, options, callback) {
         callback(null,allowed[0].address,allowed[0].family);
     });
 }
+
+// These pools contain only sockets established with the catalog address policy.
+// A reused socket has already passed the same address and TLS checks.
+const plainAgent = new http.Agent({keepAlive:true,lookup:publicLookup.bind(null,false)});
+const tlsAgent = new https.Agent({keepAlive:true,lookup:publicLookup.bind(null,true),rejectUnauthorized:true});
 
 function readDocument(address,supplied=false,hops=0,deadline=Date.now()+11000,media=false) {
     const checked = publicHttp(address);
@@ -36,7 +41,7 @@ function readDocument(address,supplied=false,hops=0,deadline=Date.now()+11000,me
             clearTimeout(timer);
             if (error) reject(error); else resolve(value);
         }
-        const request = client.get(checked, {lookup:media?publicLookup.bind(null,client===https):undefined,headers: {
+        const request = client.get(checked, {agent:client===https ? tlsAgent : plainAgent,headers: {
             'User-Agent': `GarageVaultTV/${version} (LG webOS)`,
             'Accept': supplied ? 'application/json, text/plain, */*' : 'text/plain, */*',
             ...(header?{Range:'bytes=0-'+(headerBytes-1)}:{}),
@@ -44,7 +49,8 @@ function readDocument(address,supplied=false,hops=0,deadline=Date.now()+11000,me
         }}, response => {
             if ([301,302,303,307,308].includes(response.statusCode)) {
                 const next = publicHttp(response.headers.location, checked);
-                response.resume();
+                // A redirect's body is unused and must not outlive the shared deadline.
+                response.destroy();
                 if (hops >= 3 || !next) return finish(new Error('片源跳转失败。'));
                 clearTimeout(timer);
                 return readDocument(next,supplied,hops+1,deadline,media).then(v => finish(null, v), finish);
