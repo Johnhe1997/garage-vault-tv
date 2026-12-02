@@ -21,6 +21,7 @@ window.GarageVaultPlayer = (() => {
   let progressed=false,lastProgress=0,stableSeconds=0;
   let tuned=false,outputSizeOnly=false,handedStart=0,rejected=0,verdictDue=false,tuningOff=false;
   let hideTimer=0,watchTimer=0,seekTimer=0,nextTimer=0,flashTimer=0;
+  let nextRemaining=0,nextDeadline=0;
   let pendingSeek=null,seekOrigin=0,burst=0,lastNudge=0,panelAnchor=null,reconnects=0;
   const attempted=new Set(),plainTried=new Set();
   let reduceBitrateOnStall=false,lowerRateLine=-1;
@@ -399,24 +400,37 @@ window.GarageVaultPlayer = (() => {
   }
 
   // ---- Continuing to the next episode ----
-  function hideUpNext() {clearTimeout(nextTimer);upNext.hidden=true;}
+  function freezeCountdown() {
+    clearTimeout(nextTimer);nextTimer=0;
+    if(nextDeadline)nextRemaining=Math.max(0,nextDeadline-Date.now());
+    nextDeadline=0;
+  }
+  function hideUpNext() {freezeCountdown();upNext.hidden=true;}
   function goNext() {
-    if(!current || !current.next)return;
+    if(!current || !current.next || document.hidden)return;
     const next=current.next;
     hold('正在准备 '+next.label+'…');next.run();
   }
+  function resumeCountdown() {
+    if(!current || upNext.hidden || document.hidden || nextTimer)return;
+    const ticket=generation;
+    nextDeadline=Date.now()+nextRemaining;
+    (function tick() {
+      nextTimer=0;
+      if(!current || ticket!==generation || upNext.hidden)return;
+      if(document.hidden) {freezeCountdown();return;}
+      nextRemaining=Math.max(0,nextDeadline-Date.now());
+      if(!nextRemaining) {goNext();return;}
+      upNextPlay.textContent='立即播放 · '+Math.ceil(nextRemaining/1000);
+      nextTimer=setTimeout(tick,nextRemaining%1000 || 1000);
+    })();
+  }
   function countdown() {
     if(!current || !current.next)return;
-    const ticket=generation;
-    let left=8;
     $('up-next-title').textContent=current.next.label;
-    upNext.hidden=false;controls.classList.add('inactive');focus(upNextPlay);
-    (function tick() {
-      if(!current || ticket!==generation || upNext.hidden)return;
-      upNextPlay.textContent='立即播放 · '+left;
-      if(left--<=0) {goNext();return;}
-      nextTimer=setTimeout(tick,1000);
-    })();
+    upNext.hidden=false;controls.classList.add('inactive');
+    nextRemaining=8000;upNextPlay.textContent='立即播放 · 8';
+    if(!document.hidden) {focus(upNextPlay);resumeCountdown();}
   }
   // Keep the screen on the player while the next episode's lines are being compared.
   function hold(text) {
@@ -587,7 +601,11 @@ window.GarageVaultPlayer = (() => {
   }
   document.addEventListener('visibilitychange',()=>{
     if(!current)return;
-    if(document.hidden) {stopWatching();save(true);video.pause();} else show();
+    if(document.hidden) {freezeCountdown();stopWatching();save(true);video.pause();}
+    else if(!upNext.hidden) {
+      if(!upNext.contains(document.activeElement))focus(upNextPlay);
+      resumeCountdown();
+    } else show();
   });
   return {open,close,hold,togglePlay,seek,switchLine,show,handleKey,back:goBack,isOpen:()=>!!(current || held),
     scope:()=>!panel.hidden ? panel : !upNext.hidden ? upNext : controls,
