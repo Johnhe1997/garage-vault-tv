@@ -1,7 +1,11 @@
 'use strict';
 
 const {URL} = require('url');
-const {sites, live} = require('./sources.json');
+const {sites: configuredSites, live} = require('./sources.json');
+// Browsing an HTTP catalog by category or ID does not require sending a title.
+const sites = configuredSites.map(site => site.url && new URL(site.url).protocol === 'http:'
+    ? {...site, searchable: false}
+    : site);
 const {positive, publicHttp, readDocument, cleanText, cached} = require('./catalog-net');
 const discovery = require('./discovery');
 const archive=require('./archive');
