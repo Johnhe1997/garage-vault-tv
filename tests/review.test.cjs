@@ -167,7 +167,7 @@ test('saved identity survives a source change and distinguishes remakes, seasons
 });
 
 // A stand-in for the page: every element records what the player does to it.
-function player(globals={}){
+function player(globals={},attach){
     const elements=new Map(),timers=[],pending=new Map();
     let now=0;
     function setTimer(fn,ms) {
@@ -188,17 +188,25 @@ function player(globals={}){
         const classes=new Set(),attrs={},kids=[];
         return {classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)},
             style:{},events:{},attrs,kids,hidden:false,focus(){},play(){return Promise.resolve();},pause(){},load(){this.currentTime=0;},
-            setAttribute(k,v){attrs[k]=v;},removeAttribute(k){delete attrs[k];if(k==='src')delete this.src;},
+            getAttribute(k){return attrs[k];},setAttribute(k,v){attrs[k]=v;},
+            removeAttribute(k){delete attrs[k];if(k==='src' && !Object.getOwnPropertyDescriptor(this,k)?.get)delete this.src;},
             appendChild(c){kids.push(c);return c;},removeChild(c){kids.splice(kids.indexOf(c),1);},get firstChild(){return kids[0];},
             replaceChildren(){kids.length=0;},
-            readyState:4,duration:600,currentTime:0,addEventListener(k,fn){this.events[k]=fn;}};
+            readyState:4,duration:600,currentTime:0,addEventListener(k,fn){this.events[k]=fn;},
+            dispatchEvent(event){this.events[event.type]?.();}};
     }
     function get(id) {
         if(!elements.has(id))elements.set(id,node());
         return elements.get(id);
     }
     get('player-panel').hidden=true;get('up-next').hidden=true;
-    const env=run('app/player.js',{window:{...globals},document:{getElementById:get,createElement:node,addEventListener(){}},
+    const document={getElementById:get,createElement:node,addEventListener(){},body:node()},window={...globals};
+    if(attach) {
+        const video=get('video');
+        video.parentNode={replaceChild:surface=>elements.set('video',surface)};
+        attach(video,document,window);
+    }
+    const env=run('app/player.js',{window,document,
         setTimeout:setTimer,clearTimeout:id=>pending.delete(id)});
     return {player:env.window.GarageVaultPlayer,get,video:get('video'),timers,advance};
 }
@@ -528,6 +536,34 @@ test('the next episode follows after a countdown, and leaving during the handove
     // A film with nothing after it simply stops.
     p.open({urls:['https://example.org/film.mp4']});v.events.loadedmetadata();v.ended=true;v.events.ended();
     assert.equal(get('up-next').hidden,true);assert.equal(get('play-label').textContent,'重播');p.close();
+});
+
+test('Media3 reopens a finished film on the first replay action',()=>{
+    for(const requested of [true,false]) {
+        const calls=[];
+        const bridge={open:(...args)=>calls.push(['open',...args]),command:(...args)=>calls.push(['command',...args])};
+        let update;
+        const {player:p,video:v,get}=player({},(video,document,window)=>{
+            const {module}=run('android/web/media3-player.js',{module:{exports:{}},document,window,Event});
+            module.exports.attachPlayer(video,bridge);
+            update=next=>window.androidTvPlaybackUpdate(1,0,next);
+        });
+        const url='https://example.org/film.mp4', playing={ready:true,playing:true,requested:true,duration:60,position:17};
+        p.open({urls:[url]});
+        update(playing);
+        get('play-toggle').onclick();
+        update({...playing,playing:false,requested:false});
+        get('play-toggle').onclick();
+        assert.equal(v.currentTime,17);
+        assert.deepEqual(calls.slice(-2).map(call=>call.slice(0,3)),[['command',1,'pause'],['command',1,'play']]);
+        update(playing);
+        update({...playing,playing:false,ended:true,requested,position:60});
+        assert.equal(get('play-label').textContent,'重播');
+        get('play-toggle').onclick();
+        assert.deepEqual(calls.slice(-2),[['open',2,url,true],['command',2,'play',0,0]]);
+        assert.equal(v.currentTime,0);
+        p.close();
+    }
 });
 
 test('a live channel fails over to its other addresses and steps between channels',async()=>{

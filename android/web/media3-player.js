@@ -64,7 +64,7 @@ function attachPlayer(video, bridge) {
             target = null;
             emit('seeked');
         }
-        if (previous.requested && !next.requested) requested = false;
+        if (next.ended || previous.requested && !next.requested) requested = false;
         const active = next.ready && !next.picturePending;
         const nextPhase = next.ended ? 'ended' : active && next.playing ? 'playing'
             : requested ? 'waiting' : metadata ? 'pause' : '';
