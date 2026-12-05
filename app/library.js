@@ -66,6 +66,14 @@ window.GarageVaultLibrary = (() => {
     return !!left && left===right && /^\d{4}$/.test(yearA) && yearA===yearB &&
       !!(a.family && a.family===b.family || a.kind && a.kind===b.kind);
   }
+  // Episode aliases must agree with the names accepted by the quality comparison.
+  function episodeKey(value) {
+    const s=String(value || '').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,'');
+    const e=s.match(/^(?:第0*(\d+)[集话話期]|(?:ep(?:isode)?|e)0*(\d+)|0*(\d+))$/);
+    if(e)return 'episode:'+Number(e[1] || e[2] || e[3]);
+    if(/^(正片|全片|播放|电影|電影|fullmovie|(?:hd|bd|dvd|sd|蓝光|高清|超清|标清|4k|[0-9]{3,4}p)(?:国英双语|中英双字|中字|国语|高清|标清|超清|原声|完整版|高清版)*|正片(?:中字|高清|国语))$/.test(s))return 'feature';
+    return s;
+  }
   function library(sites,query,filters,api) {
     const origins=sites.map(site=>({site,cursor:null,done:!!query && site.searchable===false,error:false,total:null}));
     const titles=[], bySubject=new Map(), byName=new Map(), byNative=new Map();
@@ -155,5 +163,5 @@ window.GarageVaultLibrary = (() => {
       }
     };
   }
-  return {section,library,pool,pageSize,sameWork};
+  return {section,library,pool,pageSize,sameWork,episodeKey};
 })();
