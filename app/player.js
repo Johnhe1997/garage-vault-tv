@@ -193,6 +193,7 @@ window.GarageVaultPlayer = (() => {
     showSource();
     const name=[current.sources?.[index] || current.source,current.urls.length>1 ? '线路 '+(index+1)+' / '+current.urls.length : ''].filter(Boolean).join(' · ');
     setPhase('connecting','正在连接'+(name ? ' '+name : '')+'…');
+    updateEpisodeGuide();
     clearMedia();
     if(request) {
       const source=document.createElement('source');
@@ -399,6 +400,22 @@ window.GarageVaultPlayer = (() => {
     openPanel('字幕',rows,chosen=>tracks.forEach((t,i)=>{t.mode=i===chosen?'showing':'disabled';}),subsButton);
   }
 
+  function updateEpisodeGuide() {
+    const ticket=generation, item=current;
+    hideUpNext();closePanel(true);
+    const apply=info=>{
+      if(ticket!==generation || current!==item || failed)return;
+      item.episodes=info.episodes;item.onEpisode=info.onEpisode;item.next=info.next;
+      $('player-title').textContent=info.title || item.title;
+      nextButton.hidden=!item.next;
+      episodeButton.hidden=!(item.episodes && item.episodes.labels.length>1);
+      if(phase==='ended' && item.next)countdown();
+    };
+    const info=item.episodeGuide?.(index);
+    if(info?.then) {apply({});info.then(apply);}
+    else apply(info || item);
+  }
+
   // ---- Continuing to the next episode ----
   function freezeCountdown() {
     clearTimeout(nextTimer);nextTimer=0;
@@ -448,16 +465,13 @@ window.GarageVaultPlayer = (() => {
     if(!item || !item.urls || !item.urls.length)return;
     if(current)save(true);
     stopTimers();hideUpNext();closePanel(true);
-    current=item;held=null;index=0;lastSave=0;reconnects=0;attempted.clear();plainTried.clear();
+    current={...item};held=null;index=0;lastSave=0;reconnects=0;attempted.clear();plainTried.clear();
     reduceBitrateOnStall=!!item.reduceBitrateOnStall && !item.live;
     deferredLiveLines.clear();liveMirrorWaitMs=item.live ? window.GarageVaultPlatform?.liveMirrorWaitMs || 0 : 0;
     layer.hidden=false;
     layer.classList.toggle('live',!!item.live);
-    $('player-title').textContent=item.title;
     restartButton.hidden=!!item.live;
     lineButton.hidden=item.urls.length<2;
-    nextButton.hidden=!item.next;
-    episodeButton.hidden=!(item.episodes && item.episodes.labels.length>1);
     audioButton.hidden=subsButton.hidden=true;
     focus(item.live?toggle:scrubber);
     loadLine(item.start);
