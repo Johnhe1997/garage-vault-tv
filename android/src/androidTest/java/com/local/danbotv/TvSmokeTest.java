@@ -390,7 +390,7 @@ public class TvSmokeTest {
         }
         try {
             js("retiredTest.connect();document.querySelector('[data-tab=mine]').click()");
-            String history = "document.querySelector('[data-key=history-git_ikun-9876]')";
+            String history = "document.querySelector('[data-key^=history-git_ikun-9876-]')";
             waitFor("!!" + history);
             js(history + ".focus()");
             device.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
